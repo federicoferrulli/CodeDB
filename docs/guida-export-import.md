@@ -1,5 +1,16 @@
 # Guida operativa — export e import (parti verificate)
 
+## Gestore trasferimenti (coda, pausa e ripresa)
+
+Tutti gli export e import di singole tabelle/collection, interi database e copie dirette MongoDB vengono eseguiti dal **gestore trasferimenti sul server** e mostrati nel **pannello flottante in basso a destra** (collassabile; in basso su mobile).
+
+- **Modale di sola configurazione**: dopo aver confermato il piano o i dati, la modale si chiude e CodeDB resta libero.
+- **Parallelismo controllato**: fino a 3 trasferimenti attivi in parallelo su database diversi, ma **1 alla volta** sullo stesso database di destinazione; gli altri attendono `In coda`.
+- **Pausa sicura e ripresa**: mettere in pausa un export rilascia subito la transazione/cursore sul DBMS salvando il checkpoint; alla ripresa riparte dal punto salvato segnalando nel resoconto che lo snapshot non è più unico. Negli import di interi database la pausa è attiva nello staging e disabilitata durante la promozione finale.
+- **Annullamento**: per import di singola tabella/collection e copia diretta MongoDB, l’annullamento a metà chiede conferma spiegando che i batch già scritti restano nella destinazione.
+- **Download**: al termine di un export il file non parte in automatico; compare la notifica e il pulsante **Scarica** nella riga del pannello.
+- **Resilienza**: i trasferimenti sul server sopravvivono al ricaricamento della pagina (F5) riagganciandosi al pannello; chiudere una tab con un trasferimento attivo mostra prima un avviso.
+
 ## Export JSON da Query e Aggregate
 
 «Esporta JSON» scarica un array JSON standard con tutte le righe caricate,

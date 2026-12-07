@@ -9,6 +9,7 @@ const { createImportOperationRegistry } = require('../db/importOperations');
 const { createRestoreOperationRegistry } = require('../db/restoreOperations');
 const { creaDiario } = require('../db/diarioOperazioni');
 const { createImportUploadRegistry } = require('../db/importUploads');
+const { createTransferManager } = require('../db/transferManager');
 const { createArchivioUpload } = require('../db/uploadDisco');
 const { creaModuloArtefatti } = require('./http-artefatti');
 const { resolveBackupPath: confineBackupPath, backupRootFor } = require('../backup/lib/policy');
@@ -33,6 +34,9 @@ function createModule({ config, identita }) {
   });
   const importOperations = createImportOperationRegistry({ diario: diarioImport });
   const restoreOperations = createRestoreOperationRegistry();
+  const transferManager = createTransferManager({
+    maxConcurrent: Number(config.env.CODEDB_MAX_CONCURRENT_TRANSFERS) || 3,
+  });
 
   const importUploads = createImportUploadRegistry({
     maxBytes: Number(config.env.CODEDB_MAX_IMPORT_BYTES) || 64 * 1024 * 1024,
@@ -219,6 +223,7 @@ function createModule({ config, identita }) {
     importOperations,
     restoreOperations,
     importUploads,
+    transferManager,
     archivioUpload,
     artefatti,
     backupRootOf,

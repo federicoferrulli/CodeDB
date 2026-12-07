@@ -15,6 +15,7 @@ import { creaStatoSelezione } from './export-selezione.js';
 import { confermaPiano } from './piano-anteprima.js';
 import { scelteScriptExport, noteScriptExport, conteggiCopiaMongo, nomeCopiaMongo, nomeScriptMongo } from './riepilogo-piano.js';
 import { mappaNomi } from './import-mapping.js';
+import { upsertTransfer } from './transfers.js';
 
 // Export/import di collection e tabelle: l'export scarica il file a blocchi
 // (skip/limit) via `collection:export`, l'import invia batch di documenti o
@@ -67,60 +68,19 @@ function blocchiDiImport(docs, bersaglio) {
 
 // format: 'json' (MongoDB), 'csv' o 'sql' (MySQL).
 export async function exportCollection(db, coll, format, { csvMode = 'sicura' } = {}) {
-  const lines = [];
-  let skip = 0; // ripiego per tabelle MySQL senza chiave primaria
-  let after = null; // cursore keyset (Mongo sempre, MySQL con PK)
-  let total = 0;
-  let header = null;
-  // Anche l'export va ancorato al tab d'origine: senza, cambiare connessione a
-  // metà scaricamento farebbe arrivare i blocchi successivi da un'altra
-  // connessione e il file prodotto conterrebbe dati di due database diversi.
-  if (exportWizard) { notifica('Un export è già aperto o in corso.', { tipo: 'avviso', titolo: "Importazione ed esportazione" }); return; }
   const origin = captureContext();
   const { tabId } = origin;
-  const dbType = origin.st.dbType;
   try {
-    for (;;) {
-      const res = await emit('collection:export', {
-        tabId, db, coll, skip, after, limit: CHUNK, format, csvMode,
-      });
-      // Il totale (COUNT/countDocuments sull'intera tabella) viaggia solo
-      // nella risposta del primo blocco: i successivi lo omettono per non
-      // ripetere una scansione costosa che darebbe comunque lo stesso numero.
-      // Sovrascriverlo con `undefined` avrebbe rotto sia il messaggio di
-      // avanzamento sia la condizione di uscita del ciclo.
-      if (res.total != null) total = res.total;
-      if (header == null && res.header != null) header = res.header;
-      lines.push(...res.lines);
-      skip += res.count;
-      after = res.nextAfter != null ? res.nextAfter : after;
-      toast(`Esportazione di "${coll}"… ${Math.min(skip, total)}/${total}`);
-      if (res.count < CHUNK || skip >= total) break;
-    }
+    const res = await emit('transfers:collection-export:start', {
+      tabId, db, coll, format, csvMode,
+    });
+    if (res?.transfer) upsertTransfer(res.transfer, { showTray: true });
   } catch (err) {
-    notifica(`Esportazione fallita: ${err.message}`, { tipo: 'errore', titolo: "Importazione ed esportazione", hint: "Controlla il resoconto e i dati di destinazione prima di ripetere un’importazione." });
-    return;
-  }
-
-  let text;
-  let ext;
-  let mime;
-  if (format === 'csv') {
-    text = (header != null ? header + '\n' : '') + lines.join('\n') + (lines.length ? '\n' : '');
-    ext = 'csv';
-    mime = 'text/csv;charset=utf-8';
-  } else if (format === 'sql') {
-    text = lines.join('\n') + (lines.length ? '\n' : '');
-    ext = 'sql';
-    mime = 'text/plain;charset=utf-8';
-  } else {
-    // MongoDB: array JSON di documenti in Extended JSON (relaxed).
-    text = '[\n' + lines.join(',\n') + '\n]\n';
-    ext = 'json';
-    mime = 'application/json;charset=utf-8';
-  }
-  if (await scaricaFile(new Blob([text], { type: mime }), `${db}.${coll}.${ext}`)) {
-    toast(`Download avviato: ${lines.length} ${isSqlType(dbType) ? 'righe' : 'documenti'} da "${coll}"`);
+    notifica(`Esportazione fallita: ${err.message}`, {
+      tipo: 'errore',
+      titolo: 'Importazione ed esportazione',
+      hint: 'Controlla la connessione e i permessi prima di riprovare.',
+    });
   }
 }
 
@@ -171,10 +131,6 @@ function setImportProgress(pct, label) {
 }
 
 export function openImportModal(db, coll) {
-  if (importing) {
-    notifica('Attendi il completamento dell’import già in corso.', { tipo: 'avviso', titolo: "Importazione ed esportazione" });
-    return;
-  }
   annullaLetturaImport();
   // Il contesto (tab + coll-tab) va congelato all'apertura: l'import dura minuti
   // e la modale non blocca l'app, quindi l'utente può cambiare tab mentre i
@@ -205,7 +161,7 @@ export function openImportModal(db, coll) {
 }
 
 async function runImport() {
-  if (importing || importReader || !importTarget) return;
+  if (importReader || !importTarget) return;
   showError('#import-error', '');
   $('#import-report').classList.add('hidden');
 
@@ -216,99 +172,30 @@ async function runImport() {
   }
   const { db, coll, ctx } = importTarget;
   const tabId = ctx.tabId;
-  let docs, blocchi;
+  let docs;
   try {
     docs = buildDocs(text, importTarget.dbType);
-    blocchi = blocchiDiImport(docs, { tabId, db, coll });
   } catch (err) {
     showError('#import-error', err.message);
     return;
   }
 
-  importing = true;
-  // L'import ha già la sua barra di avanzamento, ma il pulsante che l'ha
-  // avviato deve smettere di sembrare premibile.
-  const fineCaricamento = iniziaCaricamento($('#import-run'), 'Import…');
-  let inserted = 0;
-  let failed = 0;
-  let uncertain = 0;
-  let notSent = 0;
-  let aborted = false;
-  const errors = [];
+  const fineCaricamento = iniziaCaricamento($('#import-run'), 'Avvio…');
   try {
-    let i = 0;
-    for (const batch of blocchi) {
-      // Tab chiuso (o mai esistito) durante l'import: fermarsi è l'unica scelta
-      // corretta — proseguire scriverebbe su una sessione non più identificabile.
-      if (tabId && !tabs.list.some((t) => t.id === tabId)) {
-        aborted = true;
-        errors.push('Import interrotto: la connessione di destinazione è stata chiusa.');
-        failed += docs.length - i;
-        break;
-      }
-      setImportProgress((i / docs.length) * 100, `${i}/${docs.length}…`);
-      i += batch.length;
-      try {
-        const res = await importaBlocco(emit, { tabId, db, coll, docs: batch });
-        if (res.status !== 'completato') {
-          uncertain += batch.length;
-          notSent = docs.length - i;
-          errors.push(`Esito da verificare per il blocco ${res.batchId}: ${res.error} Non reimportare queste righe senza verificarne la presenza.`);
-          break;
-        }
-        inserted += res.inserted;
-        failed += res.failed;
-        for (const e of res.errors || []) {
-          if (errors.length < 20) errors.push(e);
-        }
-      } catch (err) {
-        // Nessuna ricevuta affidabile: la scrittura potrebbe essere avvenuta.
-        uncertain += batch.length;
-        notSent = docs.length - i;
-        if (errors.length < 20) errors.push(err.message);
-        break;
-      }
-    }
+    const res = await emit('transfers:collection-import:start', {
+      tabId,
+      db,
+      coll,
+      docs,
+      format: isSqlType(importTarget.dbType) ? 'csv' : 'json',
+    });
+    closeModal('#import-overlay');
+    if (res?.transfer) upsertTransfer(res.transfer, { showTray: true });
+  } catch (err) {
+    showError('#import-error', err.message);
   } finally {
-    importing = false;
     fineCaricamento();
   }
-  const processed = inserted + failed;
-  setImportProgress((processed / docs.length) * 100, `${processed}/${docs.length} con esito confermato`);
-
-  // Report finale: conteggio ok/errori e prime cause di errore.
-  const report = $('#import-report');
-  const word = isSqlType(importTarget.dbType) ? 'righe' : 'documenti';
-  let html = `<strong>${inserted}</strong> ${word} su ${docs.length} importati` +
-    (failed ? `, <strong class="import-failed">${failed}</strong> con errori.` : '.');
-  if (uncertain) html += ` <strong>${uncertain}</strong> con esito incerto, da verificare.`;
-  if (notSent) html += ` <strong>${notSent}</strong> non inviati.`;
-  if (errors.length) {
-    html += '<ul>' + errors.map((e) => `<li>${esc(e)}</li>`).join('') + '</ul>';
-  }
-  report.innerHTML = html;
-  mountArcControls(report);
-  report.classList.remove('hidden');
-  report.setAttribute('role', aborted || failed || uncertain ? 'alert' : 'status');
-  const testoEsito = uncertain ? 'Import interrotto: alcune righe hanno un esito da verificare'
-      : aborted ? 'Import interrotto: connessione di destinazione chiusa'
-      : failed ? `Import completato con ${failed} errori`
-        : `Importati ${inserted} ${word} in "${coll}"`;
-  if (aborted || failed || uncertain) {
-    if (!report.getClientRects().length) notifica(testoEsito, { tipo: 'errore', titolo: 'Importazione da verificare',
-      hint: 'Controlla il resoconto e i dati di destinazione prima di ripetere l’importazione.',
-      actionLabel: 'Apri resoconto', onAction: () => openModal('#import-overlay') });
-  } else toast(testoEsito);
-
-  // La griglia richiede lo stesso coll-tab; per la sidebar basta che sia ancora
-  // attivo il tab di connessione, perché l'albero è condiviso da tutti i coll-tab.
-  if (!inserted && !uncertain) return;
-  if (ctx.isStillActive() && state.db === db && state.coll === coll) {
-    import('./grid.js').then(({ runQuery }) => runQuery({ auto: true })); // refresh post-import
-  } else {
-    marcaDatiSporchi(ctx, db, coll);
-  }
-  if (!ctx.tabId || tabs.activeId === ctx.tabId) refreshDbTree();
 }
 
 export function initExportImport() {
@@ -793,74 +680,31 @@ function riepilogoCopiaMongo(risultato) {
   return righe.length ? `<dl>${righe.join('')}</dl>` : '';
 }
 
-/** Applica il piano alla destinazione confermata e mostra anche gli esiti parziali. */
+/** Applica il piano alla destinazione confermata nel gestore trasferimenti. */
 async function eseguiCopiaMongo(plan, wizard) {
-  const destinazione = plan.destinazioneMongo;
-  const report = $('#dbexport-esito');
-  $('#dbexport-form').classList.add('hidden');
-  $('#dbexport-run').classList.add('hidden');
-  $('#dbexport-cancel').disabled = true;
-  $('#dbexport-cancel').textContent = 'Chiudi';
-  $('#dbexport-titolo').textContent = 'Copia su MongoDB';
-  $('#dbexport-subtitle').textContent = `Destinazione · ${destinazione.connection} · ${destinazione.db}`;
-  report.dataset.stato = 'in_corso';
-  report.setAttribute('role', 'status');
-  report.textContent = 'Copia in corso…';
-  report.classList.remove('hidden');
-  openModal('#dbexport-overlay');
-  let errore, risultato;
-  let ultimoProgresso;
-  const progresso = evento => {
-    if (evento.tabId !== wizard.tabId || evento.planHash !== plan.fingerprint) return;
-    ultimoProgresso = evento.risultato;
-    report.innerHTML = `<strong>Copia in corso…</strong><p>${esc(evento.collection)} · ${esc(evento.rows)} documenti</p>${riepilogoCopiaMongo(ultimoProgresso)}`;
-  };
-  socket.on('database:export:progress', progresso);
   try {
-    ({ risultato } = await emit('database:export:execute', { tabId: wizard.tabId, planHash: plan.fingerprint },
-      { bindTab: false, reconnect: false, rejectOnDisconnect: true, timeoutMs: 0 }));
-    if (!risultato) throw Object.assign(new Error('Il server non ha restituito i conteggi. Verifica i dati nella destinazione.'), { code: 'ESITO_ASSENTE' });
+    const res = await emit('transfers:mongo-copy:start', { tabId: wizard.tabId, planHash: plan.fingerprint });
+    closeModal('#dbexport-overlay');
+    if (res?.transfer) upsertTransfer(res.transfer, { showTray: true });
   } catch (err) {
-    errore = err;
-    risultato = err.risultato || ultimoProgresso;
-  } finally {
-    socket.off('database:export:progress', progresso);
-  }
-  let titolo = 'Copia completata';
-  if (errore) {
-    titolo = errore.risultato ? 'Copia interrotta · operazioni confermate' : 'Copia non completata';
-    if (errore.code === 'SOCKET_DISCONNECTED' || errore.code === 'ESITO_ASSENTE') titolo = 'Esito della copia da verificare';
-  }
-  report.innerHTML = `<strong>${titolo}</strong>${errore ? `<p>${esc(errore.message)}</p>` : ''}${riepilogoCopiaMongo(risultato)}`;
-  report.dataset.stato = errore ? 'interrotta' : 'completata';
-  report.setAttribute('role', errore ? 'alert' : 'status');
-  $('#dbexport-cancel').disabled = false;
-  report.focus();
-
-  const tab = tabs.list.find(t => t.id === destinazione.tabId);
-  if (tab) {
-    for (const o of plan.oggetti) marcaDatiSporchi({ tab }, destinazione.db, o.nome);
-    tab.state.schemaDirty = true;
-    if (tabs.activeId === tab.id) refreshDbTree();
+    notifica(`Copia non avviata: ${err.message}`, {
+      tipo: 'errore',
+      titolo: 'Copia su MongoDB',
+    });
   }
 }
 
-/** Scarica il file prodotto dal server per il piano confermato. */
+/** Avvia l'export del database nel gestore trasferimenti. */
 async function eseguiExportDatabase(plan, wizard) {
-  const { tabId, db } = wizard;
   try {
-    const started = await emit('database:export:start', { tabId, fingerprint: plan.fingerprint });
-    let operation;
-    do {
-      await new Promise(resolve => setTimeout(resolve, 750));
-      ({ operation } = await emit('database:export:status', { tabId, db, operationId: started.operation.id }));
-      if (operation.status === 'fallito') throw new Error(operation.error);
-      toast(`Esportazione di "${db}"… ${operation.collection || ''}: ${operation.rows} righe/documenti`);
-    } while (operation.status === 'in_corso');
-    if (!await scaricaFile(operation.url, operation.filename)) return;
-    toast(`Export verificato: ${operation.collections} tabelle/collection, ${numeroViste(operation.views)}, ${operation.rows} righe/documenti. Download avviato.`);
+    const res = await emit('transfers:database-export:start', { tabId: wizard.tabId, fingerprint: plan.fingerprint });
+    if (res?.transfer) upsertTransfer(res.transfer, { showTray: true });
   } catch (err) {
-    notifica(`Esportazione fallita: ${err.message}`, { tipo: 'errore', titolo: "Importazione ed esportazione", hint: "Controlla il resoconto e i dati di destinazione prima di ripetere un’importazione." });
+    notifica(`Esportazione fallita: ${err.message}`, {
+      tipo: 'errore',
+      titolo: 'Importazione ed esportazione',
+      hint: 'Controlla la connessione e i permessi prima di riprovare.',
+    });
   }
 }
 
@@ -893,10 +737,6 @@ function setDbImportProgress(pct, label) {
 }
 
 export function openDbImportModal(recupera = true) {
-  if (dbImporting) {
-    notifica('Attendi il completamento dell’import del database già in corso.', { tipo: 'avviso', titolo: "Importazione ed esportazione" });
-    return;
-  }
   const origin = captureContext();
   discardDbImportUpload();
   const dbType = origin.st.dbType;
@@ -1046,14 +886,14 @@ async function runDbImport() {
     // mano qui: che cosa un piano dica sta ora in `riepilogo-piano.js`, uno
     // solo per i tre piani, invece che in ogni punto di chiamata.
     if (!await confermaPiano(plan, { azione: 'Importa' })) return;
-    const started = await emit('database:import:start', {
-      tabId: ctx.tabId, uploadId: dbImportUploadId, targetDb: target, drop,
+    const uploadId = dbImportUploadId;
+    dbImportUploadId = null;
+    const started = await emit('transfers:database-import:start', {
+      tabId: ctx.tabId, uploadId, targetDb: target, drop,
       expectedFingerprint: plan.fingerprint,
     });
-    dbImportOperationId = started.accepted.operationId;
-    renderDbImportState(started.accepted);
-    fineCaricamento();
-    await monitorDbImport(dbImportOperationId);
+    closeModal('#dbimport-overlay');
+    if (started?.transfer) upsertTransfer(started.transfer, { showTray: true });
   } catch (err) {
     showError('#dbimport-error', err.message);
   } finally {

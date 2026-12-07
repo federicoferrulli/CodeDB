@@ -1410,12 +1410,21 @@
         "db/artefatti.js",
         "db/importUploads.js",
         "server/eventi-import.js",
+        "server/eventi-trasferimenti.js",
+        "db/transferManager.js",
+        "db/exportCollectionFile.js",
+        "db/importCollectionRunner.js",
+        "public/js/transfers.js",
+        "public/js/transfers-state.js",
         "docs/guida-export-import.md"
       ],
       "tests": [
         "test/unit-http-artefatti.js",
         "test/unit-import-uploads.js",
-        "test/e2e-import-upload-ui.js"
+        "test/unit-transfer-manager.js",
+        "test/unit-transfers-state.js",
+        "test/e2e-import-upload-ui.js",
+        "test/e2e-transfers-ui.js"
       ],
       "section": "transfer"
     },

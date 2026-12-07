@@ -58,6 +58,7 @@ function createImportArtifactAdapter({ strategy, dbType, connName, recoveryRoot,
   const type = dbType === 'postgres' ? 'postgresql' : dbType;
   const session = { strategy, dbType: type };
   let activeSignal = signal;
+  let activePauseGate = null;
   let schemaSqlVerificato = null;
   let largeObjectMap = new Map();
   let promotionTx = null;
@@ -169,6 +170,7 @@ function createImportArtifactAdapter({ strategy, dbType, connName, recoveryRoot,
         throw new Error(`La tabella "${collection.name}" non dichiara un'identita stabile: il piano non puo fare upsert.`);
       }
       for (let i = 0; i < collection.docs.length; i += BATCH) {
+        if (activePauseGate) await activePauseGate();
         abortIf(activeSignal);
         const docs = collection.docs.slice(i, i + BATCH).map(row => type === 'postgresql'
           ? require('./pg-references').rowReferences(row, references, id => largeObjectMap.get(id) || id,
@@ -321,6 +323,7 @@ function createImportArtifactAdapter({ strategy, dbType, connName, recoveryRoot,
   return {
     ...require('./importCleanup').puliziaImport({ strategy, type, recoveryRoot, connName }),
     setSignal(next) { activeSignal = next; },
+    setPauseGate(next) { activePauseGate = next; },
     async validatePlan(plan) {
       if (plan.dbType !== type) throw new Error(`Piano ${plan.dbType} incompatibile con la strategia ${type}.`);
       if (!recoveryRoot) throw new Error('Radice delle copie di recupero mancante.');

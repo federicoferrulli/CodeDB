@@ -29,6 +29,8 @@ console.log('--- Test Unitari CodeDB ---');
   await require('./unit-import-sql');
   await require('./unit-import-limiti');
   await require('./unit-transfer-types');
+  await require('./unit-transfer-manager');
+  await require('./unit-transfers-state');
   await require('./unit-query-senza-limite');
   await require('./unit-sql-integrita-righe');
   await require('./unit-insert-values');

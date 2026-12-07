@@ -452,6 +452,66 @@
     "famiglia": "amministrativo"
   },
   {
+    "evento": "transfers:cancel",
+    "famiglia": "amministrativo"
+  },
+  {
+    "evento": "transfers:clear-completed",
+    "famiglia": "amministrativo"
+  },
+  {
+    "evento": "transfers:collection-export:start",
+    "famiglia": "delegate"
+  },
+  {
+    "evento": "transfers:collection-import:start",
+    "famiglia": "delegate"
+  },
+  {
+    "evento": "transfers:database-export:start",
+    "famiglia": "delegate"
+  },
+  {
+    "evento": "transfers:database-import:start",
+    "famiglia": "delegate"
+  },
+  {
+    "evento": "transfers:download-ticket",
+    "famiglia": "amministrativo"
+  },
+  {
+    "evento": "transfers:list",
+    "famiglia": "amministrativo"
+  },
+  {
+    "evento": "transfers:mongo-copy:start",
+    "famiglia": "delegate"
+  },
+  {
+    "evento": "transfers:pause",
+    "famiglia": "amministrativo"
+  },
+  {
+    "evento": "transfers:pause-all",
+    "famiglia": "amministrativo"
+  },
+  {
+    "evento": "transfers:remove",
+    "famiglia": "amministrativo"
+  },
+  {
+    "evento": "transfers:resume",
+    "famiglia": "amministrativo"
+  },
+  {
+    "evento": "transfers:resume-all",
+    "famiglia": "amministrativo"
+  },
+  {
+    "evento": "transfers:retry",
+    "famiglia": "amministrativo"
+  },
+  {
     "evento": "uml:apply",
     "famiglia": "delegate"
   },

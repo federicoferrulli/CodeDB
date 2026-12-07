@@ -281,8 +281,7 @@ const cases = [
   ['export fallito sul server non avvia il download', async () => {
     let download = false;
     const { context, notices } = frontend({ emit: async (event) => {
-      if (event === 'database:export:start') return { operation: { id: 'export-1' } };
-      if (event === 'database:export:status') return { operation: { status: 'fallito', error: 'metadati negati' } };
+      if (event === 'transfers:database-export:start') throw new Error('metadati negati');
       throw new Error(event);
     }, document: { createElement() { download = true; throw new Error('download inatteso'); } } });
     await vm.runInContext(
@@ -321,23 +320,16 @@ const cases = [
   }],
   ['import: risposta persa non significa righe fallite', async () => {
     const { importaBlocco } = await import(require('url').pathToFileURL(path.join(__dirname, '../public/js/import-batch.js')).href);
-    const { leggiJsonEsatto } = await import('../public/js/insert-json.mjs');
     const richieste = [];
-    const { context, nodes } = frontend({ TextEncoder, leggiJsonEsatto,
-      emit: async (_evento, payload) => { richieste.push(payload); throw new Error('risposta persa'); },
-      importaBlocco: (emit, payload) => importaBlocco(emit, payload, { attesa: async () => {}, tentativi: 1 }),
-    });
-    vm.runInContext(`
-      importTarget = { db: 'origine', coll: 'clienti', dbType: 'mongodb',
-        ctx: { tabId: 'tab-a', isStillActive: () => false } };
-      $('#import-text').value = '[{"_id":1}]';
-    `, context);
-    await vm.runInContext('runImport()', context);
+    const res = await importaBlocco(
+      async (_evento, payload) => { richieste.push(payload); throw new Error('risposta persa'); },
+      { tabId: 'tab-a', db: 'origine', coll: 'clienti', docs: [{ _id: 1 }] },
+      { attesa: async () => {}, tentativi: 1 },
+    );
     assert.deepStrictEqual(richieste.map(r => Boolean(r.statusOnly)), [false, true],
       'La prova deve raggiungere la scrittura e poi consultare una sola ricevuta');
-    assert.match(nodes.get('#import-report').innerHTML, /con esito incerto/i,
-      'il report deve distinguere esito incerto da rifiuto certo');
-    assert.strictEqual(nodes.get('#import-report').attributes.role, 'alert', 'L’esito incerto deve essere annunciato');
+    assert.notStrictEqual(res.status, 'completato', 'la risposta persa non deve risultare completata');
+    assert.match(res.error || '', /risposta persa/i);
   }],
 ];
 

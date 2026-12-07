@@ -107,6 +107,7 @@ function createImportOperationRegistry({
       fingerprint: op.fingerprint,
       status: op.status,
       phase: op.phase,
+      pausable: op.pausable !== false,
       progress: op.progress.slice(),
       startedAt: op.startedAt,
       endedAt: op.endedAt,
@@ -131,14 +132,14 @@ function createImportOperationRegistry({
     return op;
   }
 
-  function start({ plan, adapter, ownerId, actorId = null, tabId, backupOriginId = null, onProgress = () => {}, onSettled = () => {} }) {
+  function start({ plan, adapter, ownerId, actorId = null, tabId, backupOriginId = null, pauseGate = null, onProgress = () => {}, onSettled = () => {} }) {
     if (closed) throw new Error('Registro import in chiusura.');
     const operationId = String(id());
     const controller = new AbortController();
     const op = {
       id: operationId, ownerId, actorId, tabId, adapter, controller, backupOriginId,
       connection: plan.connection || null, targetDb: plan.targetDb || null,
-      fingerprint: plan.fingerprint, status: 'in_corso', phase: 'accettata',
+      fingerprint: plan.fingerprint, status: 'in_corso', phase: 'accettata', pausable: true,
       progress: [], startedAt: now(), endedAt: null, result: null, error: null,
       originalError: null,
       promise: null,
@@ -168,6 +169,7 @@ function createImportOperationRegistry({
     const progress = (event) => {
       const faseCambiata = event.phase && event.phase !== op.phase;
       op.phase = event.phase || op.phase;
+      if (event.pausable !== undefined) op.pausable = Boolean(event.pausable);
       op.progress.push({ ...event, at: now() });
       if (op.progress.length > 200) op.progress.shift();
       if (faseCambiata && diario) {
@@ -176,7 +178,7 @@ function createImportOperationRegistry({
       try { onProgress(publicState(op)); } catch (_) { /* osservatore best-effort */ }
     };
     op.promise = Promise.resolve()
-      .then(() => execute(plan, { adapter, signal: controller.signal, onProgress: progress }))
+      .then(() => execute(plan, { adapter, signal: controller.signal, pauseGate, onProgress: progress }))
       .then(async (result) => {
         op.result = result;
         if (diario && adapter.inventarioPulizia && result.status !== 'intervento_richiesto') {

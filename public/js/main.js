@@ -25,6 +25,7 @@ import { initDetails, loadDetails } from './details.js';
 import { initLive, startWatch } from './live.js';
 import { initResponsive } from './responsive.js';
 import { initExportImport } from './exportimport.js';
+import { initTransfers } from './transfers.js';
 import { initVault } from './vault.js';
 import { initAuth } from './auth.js';
 import { initQueryTab, loadQueryTab } from './query-tab.js';
@@ -206,6 +207,7 @@ if (!contestoIncorporato) initDocumentSwitcher();
 initResponsive();
 initFeedback();
 initExportImport();
+initTransfers();
 if (!contestoIncorporato) initVault();
 initQueryTab();
 if (!contestoIncorporato) { initBackupManager(); initAuditLog(); initMcpPanel(); initHealth(); initSessions(); initAdminRbac(); }

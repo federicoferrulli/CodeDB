@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="css/arc-theme.css" />
   <link rel="stylesheet" href="css/workbench.css" />
   <link rel="stylesheet" href="css/mcp.css" />
+  <link rel="stylesheet" href="css/transfers.css" />
   <script src="js/lucide.min.js"></script>
 
   <!-- ===================== Tema: applicazione PRIMA del primo paint =====================
@@ -2971,6 +2972,27 @@
           <span class="nav-label">Schede</span>
         </button>
       </nav>
+
+      <!-- Pannello flottante Trasferimenti stile Google Drive -->
+      <aside id="transfers-tray" class="transfers-tray hidden" role="region" aria-label="Trasferimenti">
+        <div class="transfers-tray-header">
+          <div class="transfers-tray-heading">
+            <i data-lucide="arrow-up-down" aria-hidden="true"></i>
+            <span id="transfers-tray-title">Trasferimenti</span>
+          </div>
+          <div class="transfers-tray-controls">
+            <button type="button" id="transfers-pause-all" class="ghost btn-icon-sm hidden" title="Metti tutto in pausa" aria-label="Metti tutto in pausa"><i data-lucide="pause"></i></button>
+            <button type="button" id="transfers-resume-all" class="ghost btn-icon-sm hidden" title="Riprendi tutto" aria-label="Riprendi tutto"><i data-lucide="play"></i></button>
+            <button type="button" id="transfers-clear-completed" class="ghost btn-icon-sm hidden" title="Pulisci completati" aria-label="Pulisci completati"><i data-lucide="check-check"></i></button>
+            <button type="button" id="transfers-toggle-collapse" class="ghost btn-icon-sm" title="Riduci trasferimenti" aria-label="Riduci o espandi trasferimenti" aria-expanded="true"><i data-lucide="chevron-down"></i></button>
+            <button type="button" id="transfers-close-tray" class="ghost btn-icon-sm" title="Chiudi pannello" aria-label="Chiudi pannello trasferimenti"><i data-lucide="x"></i></button>
+          </div>
+        </div>
+        <div id="transfers-global-progress" class="transfers-global-progress hidden" aria-hidden="true">
+          <div class="transfers-global-fill" style="width:0%"></div>
+        </div>
+        <div id="transfers-tray-list" class="transfers-tray-body"></div>
+      </aside>
 
       <!-- Container Notifiche Toast -->
       <div id="toast-container" aria-live="polite" aria-atomic="true"></div>

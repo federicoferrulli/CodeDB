@@ -24,6 +24,7 @@ function createServer(options = {}) {
     require('./eventi-connessioni').createModule({ lock, budget, identita, connessioni, vault }),
     require('./eventi-app').createModule({ informazioni, identita }),
     require('./eventi-import').createModule({ operazioni, lock, identita, audit, dependencies }),
+    require('./eventi-trasferimenti').createModule({ operazioni, lock, identita, audit, dependencies }),
     require('./eventi-identita').createModule({ config, identita, vault }),
     require('./eventi-vault').createModule({ vault, identita, config }),
     require('./eventi-monitoraggio').createModule({ audit, errori, connessioni, lock, identita }),
@@ -95,6 +96,7 @@ function createServer(options = {}) {
       identita.beginShutdown();
       // Le operazioni accettate terminano prima di spegnere le strategie che possiedono.
       await release(() => socket.drain());
+      await release(() => operazioni.transferManager.close());
       await release(() => operazioni.importOperations.close());
       await release(() => operazioni.restoreOperations.close());
       await release(() => operazioni.importUploads.close());
