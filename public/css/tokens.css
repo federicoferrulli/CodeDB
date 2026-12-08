@@ -608,3 +608,61 @@
   --skeleton-1: rgba(15, 23, 42, 0.045);
   --skeleton-2: rgba(15, 23, 42, 0.09);
 }
+
+/* ==========================================================================
+   4. Transizione a goccia d'inchiostro al cambio tema (View Transitions API)
+   Attiva solo durante il cambio tema (`html.tema-in-transizione`) per non
+   interferire con altre eventuali View Transition dell'interfaccia.
+   Un solo layer ViewTransition (`root`) + velo nel DOM che anima solo
+   `opacity` (ritagliato gratis dallo stesso `clip-path`). Le `transition` e
+   i `backdrop-filter` del DOM vengono congelati per evitare repaint a ogni
+   frame dentro `::view-transition-new(root)`.
+   ========================================================================== */
+
+.tema-inchiostro-velo {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2147483647;
+  background: color-mix(in srgb, var(--accent) 20%, var(--bg));
+  will-change: opacity;
+}
+
+:root.tema-in-transizione *,
+:root.tema-in-transizione *::before,
+:root.tema-in-transizione *::after {
+  transition: none !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+:root.tema-in-transizione::view-transition-old(root),
+:root.tema-in-transizione::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+:root.tema-in-transizione::view-transition-old(root) {
+  z-index: 1;
+}
+
+:root.tema-in-transizione::view-transition-new(root) {
+  z-index: 2;
+  will-change: clip-path;
+}
+
+/* ==========================================================================
+   5. Preferenza applicativa: animazioni disattivate
+   Usa 0.001ms invece di 0s/none così eventuali listener `transitionend` o
+   `animationend` si completano subito senza restare appesi.
+   ========================================================================== */
+
+:root[data-motion="reduced"],
+:root[data-motion="reduced"] *,
+:root[data-motion="reduced"] *::before,
+:root[data-motion="reduced"] *::after {
+  animation-duration: 0.001ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.001ms !important;
+  scroll-behavior: auto !important;
+}

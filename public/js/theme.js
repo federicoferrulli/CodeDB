@@ -44,9 +44,13 @@ import {
 const CHIAVE_TEMA = chiaveStorage('tema');
 const CHIAVE_TEMI = chiaveStorage('temi');
 const ID_STILE = 'codedb-tema-custom';
+const DURATA_TRANSIZIONE_MS = 660;
+const RAGGIO_INIZIALE_PX = 24;
+const CURVA_TRANSIZIONE = 'cubic-bezier(0.18, 0.88, 0.24, 1)';
 
 let inModifica = null;   // tema in corso di modifica nell'editor (copia di lavoro)
 let mediaScuro = null;
+let transizioneAttiva = null;
 
 /* ==========================================================================
    Persistenza
@@ -90,34 +94,166 @@ function sistemaPreferisceScuro() {
   return !window.matchMedia || window.matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
-/** Scrive nel documento il tema `id`, senza toccare la preferenza salvata. */
-export function applicaTema(id) {
-  const radice = document.documentElement;
-  const temi = temiSalvati();
-  const custom = temi[id];
+function movimentoRidotto() {
+  return Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+}
 
-  // La BASE decide il verso di tutto (velature, ombre, colori di codice):
-  // `data-theme` resta sempre 'dark' o 'light', anche per un tema dell'utente.
+function statoTemaRisolto(id) {
+  const temi = temiSalvati();
+  const custom = temi[id] || null;
   let base;
   if (custom) base = custom.base;
   else if (id === 'light') base = 'light';
   else if (id === 'dark') base = 'dark';
   else base = sistemaPreferisceScuro() ? 'dark' : 'light';
+  const css = custom ? cssDelTema(custom) : '';
+  return { base, custom, css, firma: `${base}|${custom ? custom.id : ''}|${css}` };
+}
 
+function firmaTemaAttivo() {
+  const radice = document.documentElement;
+  const stile = document.getElementById(ID_STILE);
+  return `${radice.getAttribute('data-theme') || ''}|${radice.getAttribute('data-theme-custom') || ''}|${stile ? stile.textContent : ''}`;
+}
+
+function origineDaEvento(ev, el) {
+  const w = window.innerWidth || 0;
+  const h = window.innerHeight || 0;
+  if (ev && Number.isFinite(ev.clientX) && Number.isFinite(ev.clientY) && (ev.clientX !== 0 || ev.clientY !== 0)) {
+    return { x: Math.max(0, Math.min(w, ev.clientX)), y: Math.max(0, Math.min(h, ev.clientY)) };
+  }
+  if (el && typeof el.getBoundingClientRect === 'function') {
+    const r = el.getBoundingClientRect();
+    if (r.width || r.height) {
+      return {
+        x: Math.max(0, Math.min(w, r.left + r.width / 2)),
+        y: Math.max(0, Math.min(h, r.top + r.height / 2)),
+      };
+    }
+  }
+  return { x: w / 2, y: h / 2 };
+}
+
+/** Avvolge un cambio netto di tema con una goccia d'inchiostro GPU via View Transitions API. */
+function conTransizioneTema(applicaFn, { origine, firmaPrevista, dopoFine } = {}) {
+  const nessunCambio = firmaPrevista !== undefined && firmaPrevista === firmaTemaAttivo();
+  if (nessunCambio || movimentoRidotto() || document.visibilityState === 'hidden'
+      || typeof document.startViewTransition !== 'function') {
+    applicaFn(false);
+    if (typeof dopoFine === 'function') dopoFine();
+    return;
+  }
+
+  if (transizioneAttiva) {
+    try { transizioneAttiva.skipTransition(); } catch { /* già conclusa */ }
+  }
+
+  const radice = document.documentElement;
+  const x = origine && Number.isFinite(origine.x) ? origine.x : (window.innerWidth || 0) / 2;
+  const y = origine && Number.isFinite(origine.y) ? origine.y : (window.innerHeight || 0) / 2;
+  const raggio = Math.hypot(
+    Math.max(x, (window.innerWidth || 0) - x),
+    Math.max(y, (window.innerHeight || 0) - y),
+  );
+
+  // Eventuale velo residuo di una transizione appena saltata.
+  document.getElementById('codedb-tema-inchiostro')?.remove();
+  const velo = document.createElement('div');
+  velo.id = 'codedb-tema-inchiostro';
+  velo.className = 'tema-inchiostro-velo';
+  velo.setAttribute('aria-hidden', 'true');
+
+  radice.classList.add('tema-in-transizione');
+
+  let tr;
+  try {
+    tr = document.startViewTransition(() => {
+      applicaFn(true);
+      document.body.appendChild(velo);
+    });
+  } catch {
+    velo.remove();
+    radice.classList.remove('tema-in-transizione');
+    applicaFn(false);
+    if (typeof dopoFine === 'function') dopoFine();
+    return;
+  }
+
+  transizioneAttiva = tr;
+  tr.ready.then(() => {
+    if (transizioneAttiva !== tr) return;
+    radice.animate(
+      { clipPath: [`circle(${RAGGIO_INIZIALE_PX}px at ${x}px ${y}px)`, `circle(${raggio}px at ${x}px ${y}px)`] },
+      { duration: DURATA_TRANSIZIONE_MS, easing: CURVA_TRANSIZIONE, pseudoElement: '::view-transition-new(root)' },
+    );
+    velo.animate(
+      { opacity: [0.42, 0.2, 0] },
+      { duration: DURATA_TRANSIZIONE_MS, easing: CURVA_TRANSIZIONE, fill: 'forwards' },
+    );
+  }).catch(() => {});
+
+  tr.finished.finally(() => {
+    velo.remove();
+    if (transizioneAttiva === tr) {
+      radice.classList.remove('tema-in-transizione');
+      transizioneAttiva = null;
+    }
+    if (typeof dopoFine === 'function') dopoFine();
+  });
+}
+
+function applicaTemaDom(risolto) {
+  const radice = document.documentElement;
+  const { base, custom, css } = risolto;
+
+  // La BASE decide il verso di tutto (velature, ombre, colori di codice):
+  // `data-theme` resta sempre 'dark' o 'light', anche per un tema dell'utente.
   radice.setAttribute('data-theme', base);
 
   if (custom) {
     radice.setAttribute('data-theme-custom', custom.id);
-    iniettaCss(cssDelTema(custom));
+    iniettaCss(css);
   } else {
     radice.removeAttribute('data-theme-custom');
     iniettaCss('');
   }
+}
 
+function notificaCambioTema(id, base) {
   // I moduli che disegnano su canvas (grafici, grafo 3D, mappe) non ereditano
   // nulla dal CSS: si ridisegnano quando sentono questo evento.
   document.dispatchEvent(new CustomEvent('codedb:tema', { detail: { id, base } }));
   sincronizzaCornice(id);
+}
+
+/** Scrive nel documento il tema `id`, senza toccare la preferenza salvata. */
+export function applicaTema(id, { anima = false, origine, dopoCambio } = {}) {
+  const risolto = statoTemaRisolto(id);
+  const pannelloCopre = Boolean(
+    document.querySelector('.main-area.app-settings-open')
+    || (document.getElementById('modal-theme') && !document.getElementById('modal-theme').classList.contains('hidden')),
+  );
+  const esegui = (inTransizione = false) => {
+    // Aggiorna prima la selezione/elenco (legge geometrie a stile pulito,
+    // evitando un reflow sincrono forzato dopo il cambio di `data-theme`).
+    if (typeof dopoCambio === 'function') dopoCambio(inTransizione);
+    applicaTemaDom(risolto);
+    // Se il pannello Impostazioni copre il workspace, rimandiamo il ridisegno
+    // di grafici/griglia e `getComputedStyle` a fine transizione per azzerare
+    // la latenza del primo fotogramma.
+    if (!inTransizione || !pannelloCopre) {
+      notificaCambioTema(id, risolto.base);
+    }
+  };
+  if (anima) {
+    conTransizioneTema(esegui, {
+      origine,
+      firmaPrevista: risolto.firma,
+      dopoFine: pannelloCopre ? () => notificaCambioTema(id, risolto.base) : undefined,
+    });
+  } else {
+    esegui(false);
+  }
 }
 
 function sincronizzaCornice(id, anteprima = false) {
@@ -141,9 +277,9 @@ function iniettaCss(css) {
 }
 
 /** Applica `id` e lo ricorda. */
-export function scegliTema(id) {
+export function scegliTema(id, opzioni = {}) {
   try { localStorage.setItem(CHIAVE_TEMA, id); } catch { /* si applica comunque */ }
-  applicaTema(id);
+  applicaTema(id, opzioni);
 }
 
 /* ==========================================================================
@@ -159,7 +295,7 @@ export function initTheme() {
   if (window.matchMedia) {
     mediaScuro = window.matchMedia('(prefers-color-scheme: dark)');
     const seSistemaCambia = () => {
-      if (temaCorrente() === 'auto' && !inModifica) applicaTema('auto');
+      if (temaCorrente() === 'auto' && !inModifica) applicaTema('auto', { anima: true });
       if (!$('#modal-theme')?.classList.contains('hidden') || themeInlineHost) disegnaElenco();
     };
     if (mediaScuro.addEventListener) mediaScuro.addEventListener('change', seSistemaCambia);
@@ -238,7 +374,7 @@ function chiudiModale() {
   // Ferma i colori subito, ma conserva contenuto e geometria fino alla fine dell'uscita Arc.
   fermaAnteprima();
   inModifica = null;
-  if (ripristina) applicaTema(temaCorrente());
+  if (ripristina) applicaTema(temaCorrente(), { anima: true });
 }
 
 function anteprimaTema(tema) {
@@ -340,8 +476,12 @@ function suClicElenco(e) {
   }
   const carta = e.target.closest('[data-tema]');
   if (!carta) return;
-  scegliTema(carta.dataset.tema);
-  aggiornaSelezione(true);
+  const origine = origineDaEvento(e, carta);
+  scegliTema(carta.dataset.tema, {
+    anima: true,
+    origine,
+    dopoCambio: (inTransizione) => aggiornaSelezione(!inTransizione),
+  });
 }
 
 /* ==========================================================================
@@ -372,7 +512,7 @@ async function elimina(id) {
   scriviTemi(temi);
   // Se era quello in uso si torna all'automatico, altrimenti l'applicazione
   // resterebbe con i colori di un tema che non esiste più.
-  if (temaCorrente() === id) scegliTema('auto');
+  if (temaCorrente() === id) scegliTema('auto', { anima: true });
   chiudiEditor();
   disegnaElenco();
   toast('Tema eliminato.');
@@ -584,8 +724,11 @@ function suModificaEditor(e) {
     // (testo chiaro su sfondo chiaro): si riparte dalla palette di quella base.
     inModifica.base = el.value === 'light' ? 'light' : 'dark';
     inModifica.scelte = scelteIniziali(inModifica.base);
-    disegnaEditor();
-    anteprima(true);   // cambio base: un gesto solo
+    const firmaPrevista = `${inModifica.base}|${inModifica.id}|${cssDelTema(inModifica)}`;
+    conTransizioneTema(() => {
+      disegnaEditor();
+      anteprima(true);   // cambio base: un gesto solo
+    }, { origine: origineDaEvento(e, el), firmaPrevista });
     return;
   }
 
@@ -616,12 +759,24 @@ function suClicEditor(e) {
   if (!btn || !inModifica) return;
   const azione = btn.dataset.editor;
 
-  if (azione === 'annulla') { chiudiEditor(); applicaTema(temaCorrente()); disegnaElenco(); return; }
+  if (azione === 'annulla') {
+    const origine = origineDaEvento(e, btn);
+    fermaAnteprima();
+    applicaTema(temaCorrente(), {
+      anima: true,
+      origine,
+      dopoCambio: () => { chiudiEditor(); disegnaElenco(); },
+    });
+    return;
+  }
 
   if (azione === 'ripristina') {
     inModifica.scelte = scelteIniziali(inModifica.base);
-    disegnaEditor();
-    anteprima(true);   // un gesto solo: nessuna raffica da limitare
+    const firmaPrevista = `${inModifica.base}|${inModifica.id}|${cssDelTema(inModifica)}`;
+    conTransizioneTema(() => {
+      disegnaEditor();
+      anteprima(true);   // un gesto solo: nessuna raffica da limitare
+    }, { origine: origineDaEvento(e, btn), firmaPrevista });
     return;
   }
 
@@ -691,7 +846,7 @@ export function unmountThemeSection() {
   fermaAnteprima();
   inModifica = null;
   $('#theme-editor')?.classList.add('hidden');
-  if (ripristina) applicaTema(temaCorrente());
+  if (ripristina) applicaTema(temaCorrente(), { anima: true });
   for (const n of themeMovedNodes) themeHomeModal.appendChild(n);
   themeInlineHost = null;
   themeMovedNodes = [];

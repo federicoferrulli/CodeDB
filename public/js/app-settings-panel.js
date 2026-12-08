@@ -5,7 +5,10 @@ import { closeDrawers } from './responsive.js';
 import { mountArcControls, renderDataEmpty, removeDialog } from '../arc/ui.js';
 import { mountThemeSection, unmountThemeSection } from './theme.js';
 import { mountScorciatoieSection } from './scorciatoie-ui.js';
-import { isHapticAvailable, isHapticEnabled, setHapticEnabled } from './feedback.js';
+import {
+  isHapticAvailable, isHapticEnabled, setHapticEnabled,
+  isAnimationsEnabled, setAnimationsEnabled,
+} from './feedback.js';
 
 let panel;
 let activeTab = 'preferenze';
@@ -168,6 +171,18 @@ function renderPreferences() {
         <p class="appset-muted">Scegli un tema predefinito o crea una palette personalizzata con anteprima dal vivo sul workspace.</p>
         <div id="appset-theme-host" class="appset-theme-host"></div>
       </section>
+      <section class="appset-prefs-card" aria-labelledby="appset-pref-motion-title">
+        <h2 id="appset-pref-motion-title"><i data-lucide="sparkles" aria-hidden="true"></i> Animazioni</h2>
+        <div class="appset-row">
+          <div class="appset-row-info">
+            <label for="appset-animations-toggle">Animazioni dell’interfaccia</label>
+            <p>Disattiva transizioni, cambio tema animato ed effetti di movimento.</p>
+          </div>
+          <div class="appset-control-wrap">
+            <input type="checkbox" id="appset-animations-toggle" ${isAnimationsEnabled() ? 'checked' : ''} />
+          </div>
+        </div>
+      </section>
       ${hapticAvail ? `
       <section class="appset-prefs-card" aria-labelledby="appset-pref-haptic-title">
         <h2 id="appset-pref-haptic-title"><i data-lucide="vibrate" aria-hidden="true"></i> Feedback aptico (Android)</h2>
@@ -190,6 +205,10 @@ function renderPreferences() {
   mountThemeSection(q('#appset-theme-host'));
   if (unmountScorciatoie) unmountScorciatoie();
   unmountScorciatoie = mountScorciatoieSection(q('#appset-scorciatoie-host'));
+  const animCheckbox = q('#appset-animations-toggle');
+  if (animCheckbox) {
+    animCheckbox.addEventListener('change', () => setAnimationsEnabled(animCheckbox.checked));
+  }
   const hapticCheckbox = q('#appset-haptic-toggle');
   if (hapticCheckbox) {
     hapticCheckbox.addEventListener('change', () => setHapticEnabled(hapticCheckbox.checked));

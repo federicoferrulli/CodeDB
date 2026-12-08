@@ -1,8 +1,10 @@
 import { toast } from './avvisi.js';
 
 const CHIAVE = 'codedb:feedback-aptico';
+const CHIAVE_ANIMAZIONI = 'codedb:animazioni';
 const ridotto = window.matchMedia('(prefers-reduced-motion: reduce)');
 let abilitato = true;
+let animazioniAbilitate = true;
 let ultimoImpulso = -Infinity;
 let inizializzato = false;
 const animazioni = new WeakMap();
@@ -10,7 +12,13 @@ const animazioni = new WeakMap();
 function leggiPreferenza() {
   try { abilitato = localStorage.getItem(CHIAVE) !== 'off'; } catch { /* Conserva la scelta in memoria. */ }
 }
+function leggiPreferenzaAnimazioni() {
+  try { animazioniAbilitate = localStorage.getItem(CHIAVE_ANIMAZIONI) !== 'off'; } catch { /* Conserva la scelta in memoria. */ }
+  if (animazioniAbilitate) document.documentElement.removeAttribute('data-motion');
+  else document.documentElement.setAttribute('data-motion', 'reduced');
+}
 leggiPreferenza();
+leggiPreferenzaAnimazioni();
 
 // I pannelli incorporati passano dal frame principale, l'unico autorizzato dal contenitore.
 export function feedbackAptico(tipo = 'pressione') {
@@ -65,6 +73,22 @@ export function setHapticEnabled(next) {
     + (salvata ? '' : ' Scelta valida solo per questa sessione.'));
 }
 
+export function isAnimationsEnabled() {
+  return animazioniAbilitate;
+}
+
+export function setAnimationsEnabled(next) {
+  animazioniAbilitate = !!next;
+  let salvata = true;
+  try { localStorage.setItem(CHIAVE_ANIMAZIONI, animazioniAbilitate ? 'on' : 'off'); } catch { salvata = false; }
+  if (animazioniAbilitate) document.documentElement.removeAttribute('data-motion');
+  else document.documentElement.setAttribute('data-motion', 'reduced');
+  window.__codedbNotificaMotion?.();
+  document.dispatchEvent(new CustomEvent('codedb:animazioni-changed', { detail: { enabled: animazioniAbilitate } }));
+  toast((animazioniAbilitate ? 'Animazioni dell’interfaccia attivate.' : 'Animazioni dell’interfaccia disattivate.')
+    + (salvata ? '' : ' Scelta valida solo per questa sessione.'));
+}
+
 export function initFeedback() {
   if (inizializzato) return;
   inizializzato = true;
@@ -91,6 +115,11 @@ export function initFeedback() {
       aggiorna();
       document.dispatchEvent(new CustomEvent('codedb:feedback-aptico-changed', { detail: { enabled: abilitato } }));
     }
+    if (e.key === CHIAVE_ANIMAZIONI || e.key === null) {
+      leggiPreferenzaAnimazioni();
+      window.__codedbNotificaMotion?.();
+      document.dispatchEvent(new CustomEvent('codedb:animazioni-changed', { detail: { enabled: animazioniAbilitate } }));
+    }
   });
   aggiorna();
 
@@ -98,7 +127,9 @@ export function initFeedback() {
     if (!e.isTrusted) return;
     const pulsante = e.target.closest?.('button, [role="button"], [role="menuitem"], [role="tab"]');
     if (!pulsante || pulsante.matches(':disabled, [aria-disabled="true"]') || !pulsante.getClientRects().length) return;
-    anima(pulsante, [{ scale: '.98' }, { scale: '1' }]);
+    if (!pulsante.hasAttribute('data-tema')) {
+      anima(pulsante, [{ scale: '.98' }, { scale: '1' }]);
+    }
     // La scelta «disattivato» non deve produrre un ultimo impulso.
     if (pulsante.id !== 'btn-feedback-aptico' && !pulsante.textContent.includes('Feedback aptico:')) feedbackAptico();
   }, true);
