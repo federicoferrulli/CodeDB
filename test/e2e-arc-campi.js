@@ -42,7 +42,8 @@ const ok = name => { report.checks.push(name); console.log('OK', name); };
     await coverage('Tutti i form statici, file e textarea compresi');
     ok('Nessun input, select o textarea applicativo iniziale privo di Arc');
 
-    await page.locator('#conn-add-btn').click();
+    await page.locator('#conn-menu-btn').click();
+    await page.getByRole('menuitem', { name: 'Aggiungi connessione', exact: true }).click();
     await scegliArc(page, '#conn-dbtype', 'postgresql');
     assert.equal(await page.locator('[name="port"]').inputValue(), '5432');
     await spuntaArc(page, '#conn-ssh-toggle', true);

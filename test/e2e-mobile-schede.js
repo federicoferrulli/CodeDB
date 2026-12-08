@@ -40,7 +40,7 @@ const mutant = process.argv.includes('--mutant');
         }, theme);
         const frames = [];
         for (const [trigger, panel, search, plus] of [
-          ['mobile-nav-conns', 'conn-sidebar', 'conn-search', 'conn-add-btn'],
+          ['mobile-nav-conns', 'conn-sidebar', 'conn-search', 'conn-menu-btn'],
           ['mobile-nav-dbs', 'sidebar', 'db-search', 'new-db-btn'],
           ['documents-open', 'documents-panel', 'documents-search', 'documents-new-connection'],
         ]) {

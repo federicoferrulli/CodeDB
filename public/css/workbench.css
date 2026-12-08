@@ -182,8 +182,9 @@
 .navigator-section-title { flex: 1; min-width: 0; }
 #navigator #conn-sidebar .navigator-section-title { display: flex; align-items: center; gap: var(--space-sm); font-size: var(--text-sm); }
 #conn-sidebar .navigator-section-title svg { width: 15px; height: 15px; color: var(--accent-fg); }
-#navigator #conn-add-btn { background: var(--accent-subtle); color: var(--accent-fg); border-radius: var(--radius-control); }
-#navigator #conn-add-btn:hover { background: var(--hover); }
+#navigator #conn-menu-btn { background: var(--accent-subtle); color: var(--accent-fg); border-radius: var(--radius-control); }
+#navigator #conn-menu-btn:hover, #navigator #conn-menu-btn[data-state="open"] { background: var(--hover); }
+.arc-conn-menu { display: inline-flex; }
 .navigator-section-toggle span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .navigator-section-toggle svg { width: 14px; height: 14px; flex-shrink: 0; }
 .navigator-section-toggle[aria-expanded="false"] svg { transform: rotate(-90deg); }

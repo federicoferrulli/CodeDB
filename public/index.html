@@ -514,7 +514,7 @@
         <div class="sidebar-title">
           <span class="navigator-section-title"><i data-lucide="network" aria-hidden="true"></i>Connessioni</span>
           <div class="navigator-actions">
-            <button type="button" id="conn-add-btn" title="Aggiungi connessione" aria-label="Aggiungi connessione"><i data-lucide="plus"></i></button>
+            <button type="button" id="conn-menu-btn" title="Azioni connessioni" aria-label="Azioni connessioni" aria-haspopup="true" aria-expanded="false"><i data-lucide="ellipsis"></i></button>
           </div>
         </div>
         <div id="conn-section-body" class="navigator-section-body">
@@ -546,10 +546,12 @@
       <div class="resizer" data-resize="conn-sidebar"></div>
 
       <!-- Registro comandi letto dal menu Arc: unica sorgente per etichette e permessi. -->
+      <div id="conn-actions-menu" class="hidden">
+        <button id="conn-add-btn" class="menu-item" type="button" title="Aggiungi connessione"><i data-lucide="plus"></i> Aggiungi connessione</button>
+        <button id="conn-export-btn" class="menu-item" type="button" title="Scarica connections.ini (segreti cifrati)"><i data-lucide="download"></i> Esporta connessioni</button>
+        <button id="conn-import-btn" class="menu-item" type="button"><i data-lucide="upload"></i> Importa connessioni</button>
+      </div>
       <div id="settings-menu" class="hidden">
-        <button id="conn-export-btn" class="menu-item" type="button" title="Scarica connections.ini (segreti cifrati)">Esporta connessioni</button>
-        <button id="conn-import-btn" class="menu-item" type="button">Importa connessioni</button>
-        <div class="menu-divider"></div>
         <button id="btn-backup-manager" class="menu-item" type="button" title="Gestione Backup & Ripristino">
           <i data-lucide="archive"></i> Backup &amp; Restore
         </button>
