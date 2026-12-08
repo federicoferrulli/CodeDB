@@ -9,7 +9,7 @@ import { activeTab, tabs } from './tabs.js';
 import { openDbTab } from './colltabs.js';
 import { vaiAllEditorQuery } from './query-tab.js';
 import { closeDrawers } from './responsive.js';
-import { preparaTransizioneAlbero } from './navigator-motion.js';
+import { preparaTransizioneAlbero, animaRamoAlbero } from './navigator-motion.js';
 import { renderDataEmpty } from '../arc/ui.js';
 
 function renderCount(label, coll) {
@@ -136,17 +136,18 @@ export function renderDbTree(databases, { query = '' } = {}) {
 
     label.addEventListener('click', () => {
       const completaTransizione = preparaTransizioneAlbero(tree, activeTab()?.id);
-      if (!sub.classList.contains('hidden')) {
-        sub.classList.add('hidden');
+      const chiudi = label.getAttribute('aria-expanded') === 'true';
+      if (chiudi) {
         state.expandedDbs.delete(db.name);
         label.setAttribute('aria-expanded', 'false');
+        animaRamoAlbero(sub, false);
         completaTransizione();
         return;
       }
-      sub.classList.remove('hidden');
       state.expandedDbs.add(db.name);
       label.setAttribute('aria-expanded', 'true');
-      if (sub.childElementCount === 0) loadCollections(db.name, sub);
+      if (sub.childElementCount === 0) loadCollections(db.name, sub, { anima: true });
+      animaRamoAlbero(sub, true);
       completaTransizione();
     });
 
@@ -282,14 +283,18 @@ export function renderCollectionsList(dbName, container, collections) {
   completaTransizione();
 }
 
-export function loadCollections(dbName, container) {
+export function loadCollections(dbName, container, { anima = false } = {}) {
   container.innerHTML = '<li class="node-label loading">caricamento…</li>';
   return emit('db:collections', { db: dbName }).then((res) => {
     // La sidebar è un DOM unico: se l'utente ha cambiato tab mentre la richiesta
     // era in volo, `container` appartiene ormai all'albero di un'altra
     // connessione e riempirlo mostrerebbe tabelle che non esistono lì.
     if (!isForActiveTab(res)) return;
+    const daAltezza = anima && container.isConnected && !container.classList.contains('hidden') && state.expandedDbs.has(dbName)
+      ? container.getBoundingClientRect().height
+      : null;
     renderCollectionsList(dbName, container, res.collections);
+    if (daAltezza !== null) animaRamoAlbero(container, true, { daAltezza });
   }).catch((err) => {
     if (!isForActiveTab(err)) return;
     container.innerHTML = '';

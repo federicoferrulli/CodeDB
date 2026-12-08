@@ -5,7 +5,7 @@ import { $, emit, toast, dbTypeIcon, esc, showContextMenu, refreshLucideIcons, m
 import { connectAndOpenTab, startEditConn, openConnModal } from './connection.js';
 import { tabs, switchTab, activeTab } from './tabs.js';
 import { saveWorkspaceInputs } from './workspace.js';
-import { preparaTransizioneAlbero } from './navigator-motion.js';
+import { preparaTransizioneAlbero, animaSezioneNavigatore } from './navigator-motion.js';
 
 // Sidebar sinistra: elenco delle connessioni salvate, raggruppate per cartella
 // (campo `folder` in connections.ini). Il clic riprende una sessione già aperta.
@@ -217,10 +217,10 @@ function fillFolderDatalist() {
   }
 }
 
-function impostaSezione(sidebar, button, collapse) {
-  sidebar.classList.toggle('section-collapsed', collapse);
-  document.getElementById(button.getAttribute('aria-controls')).classList.toggle('hidden', collapse);
+function impostaSezione(sidebar, button, collapse, { anima = false } = {}) {
+  const body = document.getElementById(button.getAttribute('aria-controls'));
   button.setAttribute('aria-expanded', String(!collapse));
+  animaSezioneNavigatore(sidebar, body, collapse, { anima });
 }
 
 export function initConnManager() {
@@ -233,11 +233,11 @@ export function initConnManager() {
 
   const explorerKey = migraChiave('explorer-collapsed', 'gui-db:explorer-collapsed');
   const explorerToggle = $('#explorer-toggle-btn');
-  const toggleExplorer = collapse => {
-    impostaSezione($('#sidebar'), explorerToggle, collapse);
+  const toggleExplorer = (collapse, { anima = false } = {}) => {
+    impostaSezione($('#sidebar'), explorerToggle, collapse, { anima });
     localStorage.setItem(explorerKey, String(collapse));
   };
-  explorerToggle.addEventListener('click', () => toggleExplorer(explorerToggle.getAttribute('aria-expanded') === 'true'));
+  explorerToggle.addEventListener('click', () => toggleExplorer(explorerToggle.getAttribute('aria-expanded') === 'true', { anima: true }));
   if (localStorage.getItem(explorerKey) === 'true') toggleExplorer(true);
 
 }
