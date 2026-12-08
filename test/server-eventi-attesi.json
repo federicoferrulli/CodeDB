@@ -20,6 +20,18 @@
     "famiglia": "amministrativo"
   },
   {
+    "evento": "app:settings:exportEnv",
+    "famiglia": "amministrativo"
+  },
+  {
+    "evento": "app:settings:get",
+    "famiglia": "amministrativo"
+  },
+  {
+    "evento": "app:settings:update",
+    "famiglia": "amministrativo"
+  },
+  {
     "evento": "app:updates:check",
     "famiglia": "amministrativo"
   },

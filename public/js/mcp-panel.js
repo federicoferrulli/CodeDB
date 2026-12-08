@@ -131,10 +131,22 @@ export function initMcpPanel() {
   window.addEventListener('beforeunload', e => { if (visible() && (dirty || creatingKey)) { e.preventDefault(); e.returnValue = ''; } });
 }
 
+export function isMcpPanelOpen() { return visible(); }
+export async function closeMcpPanel() {
+  if (!visible()) return true;
+  await close();
+  return !visible();
+}
+
 export async function openMcpPanel() {
   if (!panel) initMcpPanel();
   if (!panel) return;
   if (visible()) { q('#mcp-title').focus(); return; }
+  const appSet = await import('./app-settings-panel.js').catch(() => null);
+  if (appSet?.isAppSettingsOpen?.()) {
+    const ok = await appSet.closeAppSettingsPanel();
+    if (!ok) return;
+  }
   opener = document.activeElement;
   closeDrawers({ immediate: true });
   panel.hidden = false; panel.parentElement.classList.add('mcp-open');

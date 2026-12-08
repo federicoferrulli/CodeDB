@@ -97,7 +97,7 @@ function createModule({ config }) {
    * Il rifiuto porta un messaggio che dice cosa fare, non un errore muto.
    * ------------------------------------------------------------------------- */
   function allowedOriginList() {
-    return String(config.env.CODEDB_ALLOWED_ORIGINS || '')
+    return String((config.liveEnv || config.env).CODEDB_ALLOWED_ORIGINS || '')
       .split(',')
       .map((s) => s.trim().replace(/\/+$/, ''))
       .filter(Boolean);
@@ -115,7 +115,7 @@ function createModule({ config }) {
     // ostile. Accettare soltanto perché coincidono consentirebbe il DNS rebinding
     // (evil.example -> 127.0.0.1). Su loopback, in assenza di una whitelist
     // esplicita per il reverse proxy, l'Host deve quindi essere davvero locale.
-    if (!hostConsentito(config.env, host)) {
+    if (!hostConsentito(config.liveEnv || config.env, host)) {
       return { ok: false, reason: `header Host ${host} non consentito su un'istanza in ascolto solo su loopback` };
     }
 

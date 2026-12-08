@@ -1,8 +1,9 @@
 'use strict';
 
 // CodeDB — eventi-app. Stato e dipendenze appartengono alla singola istanza.
+const { isInstallAdmin } = require('../auth/permissions');
 
-function createModule({ informazioni, identita }) {
+function createModule({ informazioni, identita, config, appSettings }) {
   function registra(socketContext, lifecycle) {
     // --- Informazioni sull'installazione ---------------------------------------
 
@@ -17,7 +18,40 @@ function createModule({ informazioni, identita }) {
      * c'è motivo di regalare a chi non è ancora entrato.
      */
     lifecycle.amministrativo('app:info', (_payload, cb) => {
-      cb({ ok: true, version: informazioni.APP_VERSION, ...informazioni.capacitaDesktop() });
+      cb({
+        ok: true,
+        version: informazioni.APP_VERSION,
+        ...informazioni.capacitaDesktop(),
+        installAdmin: isInstallAdmin(socketContext.principal, config?.env),
+      });
+    });
+
+    function assertAppSettingsAdmin() {
+      if (!isInstallAdmin(socketContext.principal, config?.env)) {
+        throw new Error('Le impostazioni dell’applicazione riguardano l’intera installazione: solo il suo amministratore può accedervi.');
+      }
+      if (!appSettings) throw new Error('Gestore impostazioni non disponibile.');
+    }
+
+    lifecycle.amministrativo('app:settings:get', (_payload, cb) => {
+      assertAppSettingsAdmin();
+      cb({
+        ok: true,
+        ...appSettings.snapshot(),
+        schema: appSettings.schemaMetadata(),
+        isDesktop: !!informazioni.ponteDesktop(),
+      });
+    });
+
+    lifecycle.amministrativo('app:settings:update', async ({ values, secretUpdates, clearSecrets, revision } = {}, cb) => {
+      assertAppSettingsAdmin();
+      const result = await appSettings.update({ values, secretUpdates, clearSecrets }, revision);
+      cb({ ok: true, ...result });
+    });
+
+    lifecycle.amministrativo('app:settings:exportEnv', (_payload, cb) => {
+      assertAppSettingsAdmin();
+      cb({ ok: true, ...appSettings.exportEnv() });
     });
 
     /**

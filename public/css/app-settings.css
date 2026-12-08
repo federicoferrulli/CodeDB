@@ -1,0 +1,136 @@
+/* Impostazioni estende il piano di lavoro come MCP: gli editor restano montati sotto la sezione. */
+.main-area.app-settings-open > :not(#app-settings-panel) { display: none !important; }
+#app-settings-panel { display: flex; flex: 1; min-height: 0; min-width: 0; flex-direction: column; background: var(--bg); color: var(--fg); font-size: var(--text-sm, 13px); }
+#app-settings-panel[hidden], #app-settings-panel [hidden] { display: none !important; }
+#app-settings-panel h1 { font-size: 24px; margin: 0; font-weight: 650; letter-spacing: -.025em; }
+#app-settings-panel h2 { font-size: 16px; margin: 0; font-weight: 600; }
+#app-settings-panel h3 { font-size: 14px; margin: 0 0 8px; }
+#app-settings-panel p { margin: 6px 0; line-height: 1.55; }
+#app-settings-panel button, #app-settings-panel input, #app-settings-panel select, #app-settings-panel textarea { font: inherit; }
+#app-settings-panel button { cursor: pointer; white-space: normal; }
+#app-settings-panel button:disabled { cursor: default; opacity: .55; }
+#app-settings-panel button, #app-settings-panel summary { transition: background-color 160ms ease-out, color 160ms ease-out, border-color 160ms ease-out; }
+#app-settings-panel button:not(:disabled):hover { border-color: var(--accent-fg); }
+#app-settings-panel button:focus-visible, #app-settings-panel input:focus-visible, #app-settings-panel select:focus-visible { outline: 2px solid var(--accent-fg); outline-offset: 3px; }
+#app-settings-panel select { padding: 6px 28px 6px 10px; min-height: 32px; color: var(--fg); background-color: var(--bg-surface); border: 1px solid var(--border-3); border-radius: var(--radius-sm); max-width: 100%; }
+#app-settings-panel input[type="checkbox"] { accent-color: var(--accent); width: 18px; height: 18px; flex-shrink: 0; }
+
+#app-settings-panel .appset-header { display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 8px; padding: 20px 28px; height: auto; min-height: 0; flex-shrink: 0; background: var(--bg); box-shadow: none; border-bottom: 0; }
+.appset-header-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; max-width: 1224px; width: 100%; }
+.appset-heading { display: flex; gap: 16px; align-items: center; min-width: 0; }
+#app-settings-panel .appset-back { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 8px 12px; flex: none; white-space: nowrap; color: var(--fg); background: var(--bg); border: 1px solid var(--border-3); border-radius: var(--radius-sm); box-shadow: none; }
+#app-settings-panel .appset-back:hover { background: var(--bg-2); }
+.appset-back svg { width: 16px; height: 16px; flex: none; }
+#app-settings-panel .appset-heading h1 { padding-left: 16px; border-left: 1px solid var(--border-3); line-height: 1.3; }
+#app-settings-panel .appset-header > p { margin: 0; color: var(--fg-dim); }
+.appset-header-actions { display: flex; align-items: center; gap: 8px; }
+#app-settings-panel .appset-export-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 38px; padding: 8px 14px; }
+.appset-export-btn svg { width: 16px; height: 16px; flex: none; }
+.appset-muted { color: var(--fg-dim); }
+
+.appset-tabs { display: flex; gap: 6px; padding: 0 28px; border-bottom: 1px solid var(--border); flex-shrink: 0; overflow: auto; }
+#app-settings-panel .appset-tabs button { display: inline-flex; gap: 8px; align-items: center; min-height: 48px; border-radius: 0; padding: 12px 14px; background: transparent; border: 0; border-bottom: 2px solid transparent; box-shadow: none; white-space: nowrap; color: var(--fg-dim); }
+#app-settings-panel .appset-tabs button:hover { color: var(--fg); background: var(--bg-2); }
+.appset-tabs svg { width: 16px; height: 16px; flex: none; }
+#app-settings-panel .appset-tabs button[aria-selected="true"] { color: var(--accent-fg); border-bottom-color: var(--accent); }
+.appset-tab-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--warning); display: inline-block; flex: none; }
+
+.appset-message { margin: 12px 28px 0; padding: 12px 16px; color: var(--danger); border: 1px solid var(--danger); border-radius: var(--radius-sm); overflow-wrap: anywhere; }
+#app-settings-panel .appset-operation-status { margin: 12px 28px 0; color: var(--accent-fg); }
+.appset-content { min-height: 0; overflow: auto; flex: 1; }
+.appset-content > section { display: flex; flex-direction: column; min-height: 100%; box-sizing: border-box; }
+.appset-section-body { padding: 24px 28px 40px; max-width: 1280px; width: 100%; box-sizing: border-box; }
+.appset-section-title { display: flex; gap: 20px; align-items: center; justify-content: space-between; flex-wrap: wrap; margin: 0 0 16px; }
+
+.appset-search-bar { display: flex; align-items: center; gap: 10px; margin: 0 0 16px; flex-wrap: wrap; }
+.appset-search-wrap { position: relative; display: flex; align-items: center; flex: 1 1 280px; max-width: 460px; }
+.appset-search-wrap > svg { position: absolute; left: 10px; width: 15px; height: 15px; color: var(--fg-dim); pointer-events: none; }
+#app-settings-search { width: 100%; padding: 8px 34px 8px 32px; min-height: 36px; border: 1px solid var(--border-3); border-radius: var(--radius-sm); background: var(--bg-surface); color: var(--fg); }
+.appset-search-clear { position: absolute; right: 6px; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; background: transparent; color: var(--fg-dim); }
+.appset-search-count { color: var(--fg-dim); font-size: 12px; }
+
+.appset-footer { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; position: sticky; z-index: 2; top: 0; background: var(--bg); border-bottom: 1px solid var(--border-3); padding: 14px 0; margin-bottom: 8px; }
+.appset-footer-status { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.appset-footer[data-dirty="true"] #appset-dirty { color: var(--warning); font-weight: 500; }
+.appset-footer > div:last-child { display: flex; gap: 8px; flex-wrap: wrap; }
+.appset-restart-pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; padding: 3px 9px; border-radius: 4px; border: 1px solid var(--warning); color: var(--warning); background: transparent; }
+.appset-restart-pill svg { width: 14px; height: 14px; }
+
+.appset-group { border: 1px solid var(--border); border-radius: var(--radius-md); padding: 0 20px 6px; margin: 24px 0 0; min-width: 0; }
+.appset-group legend { padding: 0 8px; margin-left: -8px; font-size: 15px; font-weight: 600; }
+.appset-row { display: grid; grid-template-columns: minmax(0,1fr) minmax(180px, 340px); align-items: center; gap: 24px; padding: 16px 0; border-top: 1px solid var(--border); }
+.appset-row:first-of-type { border-top: 0; }
+.appset-row:focus-within label { color: var(--accent-fg); }
+.appset-row-info { min-width: 0; }
+.appset-row-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.appset-row label { font-weight: 500; }
+.appset-env-tag { font-family: var(--font-mono); font-size: 11px; color: var(--fg-dim); background: var(--bg-2); border: 1px solid var(--border); border-radius: 4px; padding: 1px 6px; }
+.appset-restart-badge { font-size: 11px; color: var(--warning); border: 1px solid var(--warning); border-radius: 4px; padding: 1px 6px; white-space: nowrap; }
+.appset-row p { color: var(--fg-dim); max-width: 75ch; font-size: 12px; }
+.appset-row strong.appset-override { font-weight: 500; display: block; color: var(--fg); overflow-wrap: anywhere; margin-top: 4px; font-size: 12px; }
+
+.appset-control-wrap { display: flex; align-items: center; justify-content: flex-end; gap: 8px; min-width: 0; }
+.appset-control-wrap > .arc-field-host { justify-self: end; }
+.appset-input-unit { display: inline-flex; align-items: center; gap: 8px; }
+.appset-input-unit input { width: 110px; text-align: right; }
+.appset-unit-label { color: var(--fg-dim); font-size: 12px; min-width: 48px; }
+.appset-text-input { width: 100%; max-width: 300px; min-width: 140px; }
+.appset-secret-box { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; width: 100%; }
+.appset-secret-actions { display: flex; align-items: center; gap: 6px; width: 100%; justify-content: flex-end; }
+.appset-secret-status { font-size: 11px; color: var(--fg-dim); padding: 2px 7px; border: 1px solid var(--border-3); border-radius: 4px; }
+.appset-secret-status[data-status="saved"], .appset-secret-status[data-status="env"] { color: var(--success); border-color: var(--success); }
+.appset-secret-status[data-status="locked"] { color: var(--warning); border-color: var(--warning); }
+.appset-reset-field { font-size: 11px; padding: 4px 8px; min-height: 28px; white-space: nowrap; flex: none; }
+
+/* Tab Preferenze inline */
+.appset-prefs-stack { display: flex; flex-direction: column; gap: 24px; }
+.appset-prefs-card { background: var(--bg-2); border: 1px solid var(--border-3); border-radius: var(--radius-md); padding: 24px; }
+.appset-prefs-card h2 { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.appset-prefs-card h2 svg { width: 18px; height: 18px; color: var(--accent-fg); }
+
+#app-settings-panel #appset-theme-host .theme-list { margin-top: 16px; }
+#app-settings-panel #appset-theme-host .tema-card { background: var(--bg); border: 1px solid var(--border); }
+#app-settings-panel #appset-theme-host .tema-card:hover { background: var(--btn-hover); }
+#app-settings-panel #appset-theme-host .tema-card.attiva { background: var(--accent-subtle); }
+#app-settings-panel #appset-theme-host .tema-choice { display: block; width: 100%; height: auto; min-width: 0; padding: var(--space-md); border: 0; border-radius: inherit; background: transparent; color: var(--fg); text-align: left; justify-content: flex-start; white-space: normal; box-shadow: none; }
+#app-settings-panel #appset-theme-host .tema-card-azioni button { width: 32px; height: 32px; min-height: 32px; padding: 0; border: 0; }
+#app-settings-panel #appset-theme-host .tema-personali .tema-choice { display: flex; align-items: center; gap: var(--space-lg); flex: 1; width: auto; }
+#app-settings-panel #appset-theme-host .catalog-toolbar { display: flex; justify-content: flex-start; align-items: center; gap: 10px; margin-top: 20px; margin-bottom: 0; padding-top: 16px; border-top: 1px solid var(--border); }
+#app-settings-panel #appset-theme-host:has(#theme-editor:not(.hidden)) > :is(.catalog-toolbar, #theme-list) { display: none; }
+#app-settings-panel #appset-theme-host .tema-editor { margin-top: 16px; }
+
+.appset-scorciatoie-lista { display: flex; flex-direction: column; gap: 6px; margin: 14px 0; }
+.appset-scorciatoie-host .scorciatoie-riga { background: var(--bg); border-radius: var(--radius-sm); padding: 10px 14px; border: 1px solid var(--border); }
+.appset-scorciatoie-host .scorciatoie-azioni { display: flex; justify-content: flex-end; margin-top: 12px; }
+
+/* Dialog Esporta .env e Avviso Riavvio */
+.appset-env-modal { max-width: 680px; width: min(680px, 94vw); }
+#appset-env-preview { width: 100%; min-height: 240px; max-height: 55vh; font-family: var(--font-mono); font-size: 12px; line-height: 1.55; padding: 12px; border: 1px solid var(--border-3); border-radius: var(--radius-sm); background: var(--bg-2); color: var(--fg); resize: vertical; box-sizing: border-box; }
+.appset-restart-list { margin: 12px 0; padding-left: 20px; }
+.appset-restart-list li { margin: 4px 0; }
+
+@media (max-width: 900px), (pointer: coarse) {
+  #app-settings-panel #appset-theme-host .tema-card-azioni button { width: 44px; height: 44px; min-height: 44px; }
+}
+@media (max-width: 600px) {
+  #app-settings-panel #appset-theme-host .tema-choice { display: flex; align-items: center; gap: var(--space-md); padding: var(--space-md); }
+  #app-settings-panel #appset-theme-host .tema-personali .tema-choice { width: 100%; flex-basis: 100%; gap: var(--space-md); }
+  #app-settings-panel #appset-theme-host .catalog-toolbar { flex-wrap: wrap; }
+  #app-settings-panel #appset-theme-host .catalog-toolbar button { flex: 1; min-height: 44px; }
+}
+@media (max-width: 700px) {
+  #app-settings-panel .appset-header { padding: 16px; }
+  #app-settings-panel h1 { font-size: 18px; }
+  .appset-tabs { padding: 0 10px; }
+  #app-settings-panel .appset-tabs button { padding: 12px 10px; }
+  .appset-section-body { padding: 16px 16px 28px; }
+  .appset-row { grid-template-columns: 1fr; gap: 12px; }
+  .appset-control-wrap, .appset-secret-box, .appset-secret-actions { justify-content: flex-start; align-items: flex-start; }
+  .appset-text-input { max-width: 100%; }
+  #app-settings-panel button, #app-settings-panel select { min-height: 44px; }
+  #app-settings-panel input:not([type="checkbox"]) { min-height: 44px; font-size: 16px; }
+  .appset-message { margin-inline: 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #app-settings-panel button, #app-settings-panel summary { transition: none; }
+}

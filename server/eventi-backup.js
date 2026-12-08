@@ -38,14 +38,15 @@ function createModule({ lock, identita, operazioni, audit, errori, config, vault
       const onlyCollections = parseCollectionSelection(payload.collections);
       const destRoot = operazioni.resolveBackupPath(socketContext.principal, payload.dest, 'destinazione');
       // La destinazione cloud non arriva mai dal client: solo alias pre-approvati.
-      const storageUrl = resolveStorageAlias(payload.storage, config.env);
+      const envAttivo = config.liveEnv || config.env;
+      const storageUrl = resolveStorageAlias(payload.storage, envAttivo);
       // Portare una copia integrale del database fuori dal perimetro è un atto
       // amministrativo, non una lettura: la sola capability `read` non basta.
       if (storageUrl) {
         identita.assertWholeConnection(socketContext.principal, sess.connName, 'manage', 'inviare un backup su storage remoto');
       }
       const storage = parseStorage(storageUrl);
-      const webhook = resolveSlackWebhook(payload.slackWebhook, config.env);
+      const webhook = resolveSlackWebhook(payload.slackWebhook, envAttivo);
       const log = createLogger(path.join(destRoot, 'backup.log'), { quiet: true });
       // Stesso valore predefinito della CLI (CDB-54): quando il client non lo
       // indica vale 6, non 1. Prima i due canali comprimevano in modo diverso a
@@ -81,7 +82,7 @@ function createModule({ lock, identita, operazioni, audit, errori, config, vault
           copiaLocale = result;
           if (storage) {
             onProgress({ phase: 'upload', count: result.totalDocs });
-            await uploadBackupDir(storage, result.backupDir, log, { signal: controller.signal });
+            await uploadBackupDir(storage, result.backupDir, log, { signal: controller.signal, env: envAttivo });
           }
           return result;
         });
@@ -168,7 +169,7 @@ function createModule({ lock, identita, operazioni, audit, errori, config, vault
       backupDir = fs.realpathSync(backupDir);
 
       const destRoot = operazioni.resolveBackupPath(socketContext.principal, payload.dest, 'destinazione');
-      const webhook = resolveSlackWebhook(payload.slackWebhook, config.env);
+      const webhook = resolveSlackWebhook(payload.slackWebhook, config.liveEnv || config.env);
       const targetDb = String(payload.targetDb || '').trim() || null;
       const drop = !!payload.drop;
       const recoveryRoot = path.join(operazioni.backupRootOf(socketContext.principal), 'import-recovery');

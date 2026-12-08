@@ -2,11 +2,12 @@
 
 /** Adapter esterni sostituibili nelle prove, senza modificare require.cache. */
 function dipendenze(config, overrides = {}) {
-  const positivo = (key, fallback) => Math.max(parseInt(config.env[key], 10) || fallback, 1);
+  const envAttivo = () => config.liveEnv || config.env;
+  const positivo = (key, fallback) => Math.max(parseInt(envAttivo()[key], 10) || fallback, 1);
   const base = {
     DbFactory: {
       ...require('../db/DbFactory'),
-      getStrategy: type => require('../db/DbFactory').getStrategy(type, { env: config.env }),
+      getStrategy: type => require('../db/DbFactory').getStrategy(type, { env: envAttivo() }),
     },
     // Caricamento pigro: ssh2, node-forge, AppStore (mongodb) ed export entrano
     // in memoria solo quando la relativa funzione viene davvero usata.

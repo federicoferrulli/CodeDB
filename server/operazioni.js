@@ -219,6 +219,29 @@ function createModule({ config, identita }) {
     }
   }
 
+  function aggiornaLimiti(env = config.liveEnv || config.env) {
+    transferManager.aggiornaLimiti?.({
+      maxConcurrent: Number(env.CODEDB_MAX_CONCURRENT_TRANSFERS) || 3,
+    });
+    const maxBytes = Number(env.CODEDB_MAX_IMPORT_BYTES) || 64 * 1024 * 1024;
+    importUploads.aggiornaLimiti?.({
+      maxBytes,
+      maxActive: Number(env.CODEDB_MAX_IMPORT_UPLOADS) || 4,
+      maxPerOwner: Number(env.CODEDB_MAX_IMPORT_UPLOADS_PER_OWNER) || 2,
+      maxTotalBytes: Number(env.CODEDB_MAX_IMPORT_TOTAL_BYTES) || maxBytes,
+    });
+    const quota = Number(env.CODEDB_ARTEFATTI_QUOTA_BYTES);
+    const retention = Number(env.CODEDB_ARTEFATTI_RETENTION_MS);
+    archivioUpload.aggiornaLimiti?.({
+      ttlMs: Number(env.CODEDB_ARTEFATTI_TTL_MS) || 24 * 60 * 60 * 1000,
+      maxBytes: Number(env.CODEDB_ARTEFATTI_MAX_BYTES) || 10 * 1024 * 1024 * 1024,
+      maxChunkBytes: Number(env.CODEDB_ARTEFATTI_MAX_BLOCCO) || 4 * 1024 * 1024,
+      maxPerOwner: Number(env.CODEDB_MAX_IMPORT_UPLOADS_PER_OWNER) || 2,
+      quotaTenantBytes: quota > 0 ? quota : Infinity,
+      conservaFinaliMs: retention > 0 ? retention : Infinity,
+    });
+  }
+
   return {
     importOperations,
     restoreOperations,
@@ -228,7 +251,8 @@ function createModule({ config, identita }) {
     artefatti,
     backupRootOf,
     resolveBackupPath,
-    rinominaViaDump
+    rinominaViaDump,
+    aggiornaLimiti,
   };
 }
 

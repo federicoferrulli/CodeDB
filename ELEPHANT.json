@@ -321,17 +321,19 @@
       "title": "Configurazione e isolamento",
       "summary": "createServer({config, dependencies}) compone servizi per istanza. configurazione() fotografa l’ambiente, applica gli override e valida porta e URL pubblico.",
       "rules": [
-        "Per una fixture usa PORT: 0 o una porta dedicata. Definisci percorsi distinti per INI/vault, connessioni per owner, backup, risultati script, log UI/MCP e impostazioni MCP.",
+        "Per una fixture usa PORT: 0 o una porta dedicata. Definisci percorsi distinti per INI/vault, connessioni per owner, backup, risultati script, log UI/MCP, impostazioni app e impostazioni MCP.",
         "Se RBAC è attivo isola anche il control plane. L’isolamento delle mappe e dei lock in memoria lascia indipendente la scelta di dove scrivere su disco."
       ],
       "sources": [
         "server/createServer.js",
         "server/configurazione.js",
+        "server/appSettings.js",
         "server/dipendenze.js",
         "docs/server-modulare.md"
       ],
       "tests": [
-        "test/unit-server-modulare.js"
+        "test/unit-server-modulare.js",
+        "test/unit-app-settings.js"
       ],
       "section": "runtime"
     },
@@ -1140,13 +1142,16 @@
       "sources": [
         "public/css/tokens.css",
         "public/css/arc-theme.css",
+        "public/css/app-settings.css",
         "public/js/theme.js",
+        "public/js/app-settings-panel.js",
         "public/index.html",
         "public/js/viewport.js",
         "public/js/maniglia.js"
       ],
       "tests": [
         "test/unit-tema.js",
+        "test/e2e-app-settings.js",
         "test/e2e-maniglie-tocco.js",
         "test/e2e-tema-navigatore.js"
       ],

@@ -59,7 +59,8 @@ function createModule({ config, connessioni, dependencies }) {
   // Tetto di istruzioni per esecuzione: un file enorme va caricato col pannello a
   // blocchi (sql-chunker.js), non spedito in un solo evento — dividerlo costa
   // memoria proporzionale al testo e il socket ha un limite di payload.
-  const MAX_SCRIPT_STATEMENTS = Math.max(parseInt(config.env.CODEDB_SCRIPT_MAX_STATEMENTS, 10) || 20000, 1);
+  const liveEnv = () => config.liveEnv || config.env;
+  const maxScriptStatements = () => Math.max(parseInt(liveEnv().CODEDB_SCRIPT_MAX_STATEMENTS, 10) || 20000, 1);
 
   // Script contemporanei per sessione: più di così è quasi sempre un errore
   // dell'utente, e ognuno tiene occupata una connessione del pool.
@@ -73,9 +74,14 @@ function createModule({ config, connessioni, dependencies }) {
   // DENTRO il processo CodeDB, quindi un ciclo infinito o una scrittura in massa
   // devono fermare sé stessi invece del server. I valori sono generosi per l'uso
   // normale (migrazioni, seed) e configurabili per chi ha bisogno di più.
-  const SCRIPT_LIMITI = {
-    tempoMs: Math.max(parseInt(config.env.CODEDB_SCRIPT_TIMEOUT_MS, 10) || 60000, 1000),
-    chiamateDb: Math.max(parseInt(config.env.CODEDB_SCRIPT_MAX_DB_CALLS, 10) || 5000, 1),
+  const scriptLimiti = () => {
+    const e = liveEnv();
+    const memRaw = parseInt(e.CODEDB_SCRIPT_MAX_BYTES, 10);
+    return {
+      tempoMs: Math.max(parseInt(e.CODEDB_SCRIPT_TIMEOUT_MS, 10) || 60000, 1000),
+      chiamateDb: Math.max(parseInt(e.CODEDB_SCRIPT_MAX_DB_CALLS, 10) || 5000, 1),
+      ...(Number.isFinite(memRaw) ? { memoriaBytes: Math.max(memRaw, 0) } : {}),
+    };
   };
 
   // Campi del payload che solo il server può decidere: vengono rimossi da ogni
@@ -378,9 +384,11 @@ function createModule({ config, connessioni, dependencies }) {
         if (session.mongosh?.closing) await session.mongosh.closing;
         if (!session.mongosh || session.mongosh.closed) {
           const { MongoshRuntime } = require('../db/mongoshRuntime');
+          const e = liveEnv();
           session.mongosh = new MongoshRuntime(session.strategy.uri, {
-            timeout: Math.max(100, Number(config.env.CODEDB_MONGOSH_TIMEOUT_MS) || 60000),
-            maxBytes: require('../db/DbStrategy').maxResultBytes(config.env),
+            timeout: Math.max(100, Number(e.CODEDB_MONGOSH_TIMEOUT_MS) || 60000),
+            maxBytes: require('../db/DbStrategy').maxResultBytes(e),
+            env: e,
             onEvent: event => session.emitMongosh?.(event),
           });
         }
@@ -529,7 +537,7 @@ function createModule({ config, connessioni, dependencies }) {
               db: targetDb,
               runId,
               interrotto: () => !!(opHandle && opHandle.interrotto),
-              limiti: SCRIPT_LIMITI,
+              limiti: scriptLimiti(),
             }
           );
           // I `print()` diventano documenti, così l'output dello script è
@@ -679,7 +687,8 @@ function createModule({ config, connessioni, dependencies }) {
   }
 
   return {
-    MAX_SCRIPT_STATEMENTS,
+    get MAX_SCRIPT_STATEMENTS() { return maxScriptStatements(); },
+    maxQueryResultsBytes: () => Math.max(parseInt(liveEnv().CODEDB_QUERY_RESULTS_MAX_BYTES, 10) || 32 * 1024 * 1024, 1024 * 1024),
     MAX_SCRIPTS_PER_SESSION,
     SCRIPT_PROGRESS_MS,
     SERVER_ONLY_PAYLOAD_FIELDS,

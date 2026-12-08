@@ -7,6 +7,7 @@ const { creaGestoreAggiornamenti } = require('./electron-aggiornamenti');
 const { nuovoSegretoIstanza, probeServer, proteggiDesktop } = require('./electron-server-auth');
 const { proteggiChiusura } = require('./electron-chiusura');
 
+const { readBootstrapPort } = require('./server/appSettings');
 const APP_NAME = 'CodeDB';
 const HOST = '127.0.0.1';
 // La porta può cambiare prima dell'avvio: se quella predefinita è occupata da
@@ -47,6 +48,7 @@ const aggiornamenti = creaGestoreAggiornamenti({ getWindow: () => mainWindow });
  * ------------------------------------------------------------------------- */
 globalThis.__codedbDesktop = {
   controllaAggiornamenti: () => { aggiornamenti.controlla(true); },
+  applicaImpostazioniApp: (liveEnv) => { aggiornamenti.impostaEnv(liveEnv); },
   instanceSecret: INSTANCE_SECRET,
 };
 
@@ -96,16 +98,15 @@ if (process.platform === 'win32' && !process.windowsStore) {
 // da sorgente) restano invece accanto al repo, come con `npm start`.
 if (app.isPackaged) {
   const dataDir = app.getPath('userData');
-  process.env.CODEDB_CONNECTIONS_FILE = process.env.CODEDB_CONNECTIONS_FILE
-    || path.join(dataDir, 'connections.ini');
-  process.env.CODEDB_BACKUPS_DIR = process.env.CODEDB_BACKUPS_DIR
-    || path.join(dataDir, 'backups');
-  process.env.CODEDB_MCP_AUDIT_FILE = process.env.CODEDB_MCP_AUDIT_FILE
-    || path.join(dataDir, 'mcp-audit.log');
-  process.env.CODEDB_MCP_SETTINGS_FILE = process.env.CODEDB_MCP_SETTINGS_FILE
-    || path.join(dataDir, 'mcp-settings.json');
-  process.env.CODEDB_UI_AUDIT_FILE = process.env.CODEDB_UI_AUDIT_FILE
-    || path.join(dataDir, 'ui-audit.log');
+  process.env.CODEDB_DATA_DIR = process.env.CODEDB_DATA_DIR || dataDir;
+}
+if (!PORTA_RICHIESTA) {
+  const dataDir = process.env.CODEDB_DATA_DIR
+    ? path.resolve(process.env.CODEDB_DATA_DIR)
+    : (app.isPackaged ? app.getPath('userData') : __dirname);
+  const settingsFile = process.env.CODEDB_APP_SETTINGS_FILE || path.join(dataDir, 'app-settings.json');
+  const savedPort = readBootstrapPort(settingsFile);
+  if (savedPort && savedPort > 0) PORT = savedPort;
 }
 
 const gotLock = app.requestSingleInstanceLock();

@@ -1397,6 +1397,7 @@ console.log('--- Test Unitari CodeDB ---');
   await require('./unit-audit-serializzato');
   await require('./unit-audit-configurabile');
   await require('./unit-mcp-settings');
+  await require('./unit-app-settings');
   await require('./unit-mcp-panel-api');
   await require('./unit-mcp-monitor');
   require('./unit-mcp-conferme-quota');

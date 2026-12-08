@@ -38,7 +38,10 @@ function createModule({ vault, identita, config }) {
 
       const esito = vault.tryUnlockVault(passphrase || '');
       if (!esito.ok) identita.noteLoginFailure(ipClient);
-      else identita.loginAttempts.delete(ipClient);
+      else {
+        identita.loginAttempts.delete(ipClient);
+        config.syncLiveEnv?.();
+      }
       cb(esito);
     });
 

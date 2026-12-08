@@ -32,6 +32,7 @@ import { initQueryTab, loadQueryTab } from './query-tab.js';
 import { initBackupManager } from './backupmanager.js';
 import { initAuditLog } from './auditlog.js';
 import { initMcpPanel } from './mcp-panel.js';
+import { initAppSettingsPanel } from './app-settings-panel.js';
 import { initHealth } from './health.js';
 import { initSessions } from './sessions.js';
 import { initSessionPersistence } from './session-restore.js';
@@ -210,7 +211,7 @@ initExportImport();
 initTransfers();
 if (!contestoIncorporato) initVault();
 initQueryTab();
-if (!contestoIncorporato) { initBackupManager(); initAuditLog(); initMcpPanel(); initHealth(); initSessions(); initAdminRbac(); }
+if (!contestoIncorporato) { initBackupManager(); initAuditLog(); initMcpPanel(); initAppSettingsPanel(); initHealth(); initSessions(); initAdminRbac(); }
 initPendingQueries();
 initScriptRun();
 if (!contestoIncorporato) initPassphrase();

@@ -39,8 +39,9 @@ function filters(payload = {}) {
 }
 
 function endpointOf(trasporto, config) {
-  if (config.env.CODEDB_PUBLIC_URL) {
-    const url = new URL(config.env.CODEDB_PUBLIC_URL);
+  const publicUrl = config.liveEnv?.CODEDB_PUBLIC_URL ?? config.env.CODEDB_PUBLIC_URL;
+  if (publicUrl) {
+    const url = new URL(publicUrl);
     if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password || url.search || url.hash) throw new Error('CODEDB_PUBLIC_URL deve essere un URL HTTP(S) senza credenziali, query o frammenti.');
     return url.href.replace(/\/$/, '') + '/mcp';
   }

@@ -48,6 +48,23 @@ export function annunciaFeedback(testo) {
   if (live && !document.hidden) live.textContent = testo;
 }
 
+export function isHapticAvailable() {
+  return typeof window.CodeDBShell?.postMessage === 'function';
+}
+
+export function isHapticEnabled() {
+  return abilitato;
+}
+
+export function setHapticEnabled(next) {
+  abilitato = !!next;
+  let salvata = true;
+  try { localStorage.setItem(CHIAVE, abilitato ? 'on' : 'off'); } catch { salvata = false; }
+  document.dispatchEvent(new CustomEvent('codedb:feedback-aptico-changed', { detail: { enabled: abilitato } }));
+  toast((abilitato ? 'Feedback aptico secondo le preferenze Android.' : 'Feedback aptico disattivato.')
+    + (salvata ? '' : ' Scelta valida solo per questa sessione.'));
+}
+
 export function initFeedback() {
   if (inizializzato) return;
   inizializzato = true;
@@ -61,19 +78,19 @@ export function initFeedback() {
   const opzione = document.getElementById('btn-feedback-aptico');
   const aggiorna = () => {
     if (!opzione) return;
-    opzione.classList.toggle('hidden', typeof window.CodeDBShell?.postMessage !== 'function');
     opzione.querySelector('span').textContent = `Feedback aptico: ${abilitato ? 'di sistema' : 'disattivato'}`;
   };
   opzione?.addEventListener('click', () => {
-    abilitato = !abilitato;
-    let salvata = true;
-    try { localStorage.setItem(CHIAVE, abilitato ? 'on' : 'off'); } catch { salvata = false; }
+    setHapticEnabled(!abilitato);
     aggiorna();
-    toast((abilitato ? 'Feedback aptico secondo le preferenze Android.' : 'Feedback aptico disattivato.')
-      + (salvata ? '' : ' Scelta valida solo per questa sessione.'));
   });
+  document.addEventListener('codedb:feedback-aptico-changed', aggiorna);
   window.addEventListener('storage', e => {
-    if (e.key === CHIAVE || e.key === null) { leggiPreferenza(); aggiorna(); }
+    if (e.key === CHIAVE || e.key === null) {
+      leggiPreferenza();
+      aggiorna();
+      document.dispatchEvent(new CustomEvent('codedb:feedback-aptico-changed', { detail: { enabled: abilitato } }));
+    }
   });
   aggiorna();
 

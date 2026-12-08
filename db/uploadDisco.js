@@ -446,6 +446,14 @@ function createArchivioUpload({
     },
 
     chiudi() { return { ok: true }; },
+    aggiornaLimiti(next = {}) {
+      if (next.ttlMs != null) ttlMs = Number(next.ttlMs) || 24 * 60 * 60 * 1000;
+      if (next.maxBytes != null) maxBytes = Number(next.maxBytes) || 10 * 1024 * 1024 * 1024;
+      if (next.maxChunkBytes != null) maxChunkBytes = Number(next.maxChunkBytes) || 4 * 1024 * 1024;
+      if (next.maxPerOwner != null) maxPerOwner = Number(next.maxPerOwner) || 2;
+      if (next.quotaTenantBytes != null) quotaTenantBytes = Number(next.quotaTenantBytes) || Infinity;
+      if (next.conservaFinaliMs != null) conservaFinaliMs = Number(next.conservaFinaliMs) || Infinity;
+    },
   };
 }
 

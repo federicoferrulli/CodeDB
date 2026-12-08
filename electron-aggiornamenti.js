@@ -253,6 +253,10 @@ function providerGitHub() {
 function creaGestoreAggiornamenti({ getWindow }) {
   const { app, dialog, shell } = require('electron');
   let inCorso = false;
+  let envRef = process.env;
+  function impostaEnv(nextEnv) {
+    envRef = nextEnv || process.env;
+  }
 
   const win = () => {
     const w = getWindow && getWindow();
@@ -268,20 +272,14 @@ function creaGestoreAggiornamenti({ getWindow }) {
 
     // Pre-release: scelta ESPLICITA, non il valore implicito di electron-updater
     // (vedi `permettePreRelease` e la nota in testa al file).
-    autoUpdater.allowPrerelease = permettePreRelease(process.env, app.getVersion());
+    autoUpdater.allowPrerelease = permettePreRelease(envRef, app.getVersion());
 
-    const feed = feedPersonalizzato();
+    const feed = feedPersonalizzato(envRef);
     if (feed && feed.errore) throw new Error(feed.errore);
     if (feed) autoUpdater.setFeedURL(feed);
     else autoUpdater.setFeedURL({ provider: 'custom', ...REPO, updateProvider: providerGitHub() });
 
-    // Canale esplicito (`beta`, `alpha`, `latest`…): con il provider GitHub non
-    // arriva dal feed, che lì non si imposta, quindi va detto all'updater. Vale
-    // anche per PASSARE a un altro canale: assegnare `channel` porta con sé
-    // `allowDowngrade = true` (è electron-updater a farlo), altrimenti tornare
-    // da una beta al canale stabile non offrirebbe mai nulla — la stabile ha un
-    // numero più basso della beta che la precede.
-    const canale = String(process.env.CODEDB_UPDATE_CHANNEL || '').trim();
+    const canale = String(envRef.CODEDB_UPDATE_CHANNEL || '').trim();
     if (canale) autoUpdater.channel = canale;
 
     return autoUpdater;
@@ -461,12 +459,12 @@ function creaGestoreAggiornamenti({ getWindow }) {
   /** Controllo silenzioso all'avvio, disattivabile con CODEDB_NO_UPDATE_CHECK=1. */
   function avviaControlloDifferito() {
     if (process.windowsStore) return;
-    if (String(process.env.CODEDB_NO_UPDATE_CHECK || '') === '1') return;
+    if (String(envRef.CODEDB_NO_UPDATE_CHECK || '') === '1') return;
     const t = setTimeout(() => { controlla(false); }, RITARDO_AVVIO_MS);
     if (t.unref) t.unref();
   }
 
-  return { controlla, avviaControlloDifferito };
+  return { controlla, avviaControlloDifferito, impostaEnv };
 }
 
 module.exports = {

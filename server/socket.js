@@ -171,7 +171,7 @@ function createModule({ identita, trasporto, budget, config, connessioni, lock, 
 
     const { socket, ip, sessions } = ctx;
 
-    const REVALIDA_PRINCIPAL_MS = Math.max(parseInt(config.env.CODEDB_REVALIDATE_PRINCIPAL_MS, 10) || 30000, 100);
+    const revalidaPrincipalMs = () => Math.max(parseInt((config.liveEnv || config.env).CODEDB_REVALIDATE_PRINCIPAL_MS, 10) || 30000, 100);
     let ultimaRivalida = now();
     let verifica;
     let revocata = false;
@@ -179,7 +179,7 @@ function createModule({ identita, trasporto, budget, config, connessioni, lock, 
       if (!config.rbacOn()) return Promise.resolve(true);
       if (revocata) return Promise.resolve(false);
       if (verifica) return verifica;
-      if (!forza && now() - ultimaRivalida < REVALIDA_PRINCIPAL_MS) return Promise.resolve(true);
+      if (!forza && now() - ultimaRivalida < revalidaPrincipalMs()) return Promise.resolve(true);
       verifica = (async () => {
         const fresco = await identita.resolvePrincipalFromToken((socket.handshake.auth || {}).token);
         if (socketClosed && ctx.socket !== socket) return false;
@@ -488,7 +488,7 @@ function createModule({ identita, trasporto, budget, config, connessioni, lock, 
     for (const registra of registratori) registra(ctx, lifecycle);
     socket.on('disconnect', motivo => {
       if (!inChiusura && !revocata && ctx.chiave && sessions.size && (ctx.sostituito || CADUTA_TRASPORTO.has(motivo))) {
-        const attesaMs = Math.max(parseInt(config.env.CODEDB_RECOVERY_WAIT_MS, 10) || ATTESA_RIPRESA_MS, 1000);
+        const attesaMs = Math.max(parseInt((config.liveEnv || config.env).CODEDB_RECOVERY_WAIT_MS, 10) || ATTESA_RIPRESA_MS, 1000);
         // Libera gli snapshot dello schema durante la sospensione: verranno
         // rigenerati su richiesta se il client si riconnette.
         for (const sess of sessions.values()) invalidaSnapshot(sess);

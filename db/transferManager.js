@@ -44,7 +44,7 @@ function createTransferManager({
   scheduleTimer = (fn, ms) => setTimeout(fn, ms),
   clearScheduledTimer = (t) => clearTimeout(t),
 } = {}) {
-  const limit = Math.max(1, Number(maxConcurrent) || 3);
+  let limit = Math.max(1, Number(maxConcurrent) || 3);
   const jobs = new Map();
   const order = [];
   const subscribers = new Set();
@@ -664,6 +664,10 @@ function createTransferManager({
     hasActiveForTab,
     subscribe,
     close,
+    aggiornaLimiti({ maxConcurrent: next } = {}) {
+      if (next != null) limit = Math.max(1, Number(next) || 3);
+      drain();
+    },
   };
 }
 

@@ -13,6 +13,8 @@ function createServer(options = {}) {
   const trasporto = require('./trasporto').createModule({ config });
   const audit = require('./audit').createModule({ config, dependencies, errori });
   const vault = require('./vault').createModule({ config, dependencies, errori });
+  config.appSettings?.attachVault?.(vault);
+  config.syncLiveEnv?.();
   const informazioni = require('./informazioni').createModule({ config });
   const connessioni = require('./connessioni').createModule({ vault, dependencies, errori, config });
   const identita = require('./identita').createModule({ config, trasporto, audit, errori, dependencies,
@@ -22,7 +24,7 @@ function createServer(options = {}) {
   const { mcpControl, mcpSettings } = require('./mcp').createModule({ trasporto, vault, connessioni, config, identita, budget });
   const registratori = [
     require('./eventi-connessioni').createModule({ lock, budget, identita, connessioni, vault }),
-    require('./eventi-app').createModule({ informazioni, identita }),
+    require('./eventi-app').createModule({ informazioni, identita, config, appSettings: config.appSettings }),
     require('./eventi-import').createModule({ operazioni, lock, identita, audit, dependencies }),
     require('./eventi-trasferimenti').createModule({ operazioni, lock, identita, audit, dependencies }),
     require('./eventi-identita').createModule({ config, identita, vault }),
@@ -49,6 +51,23 @@ function createServer(options = {}) {
   let timerPulizia;
   let stato = 'creato';
 
+  function rescheduleCleanup() {
+    if (stato !== 'attivo') return;
+    if (timerPulizia) clearInterval(timerPulizia);
+    const ms = Math.max(parseInt((config.liveEnv || config.env).CODEDB_CLEANUP_INTERVAL_MS, 10) || 6 * 3600 * 1000, 60000);
+    timerPulizia = setInterval(() => {
+      Promise.resolve(dependencies.ScriptResults.puliziaVecchi()).catch(() => {});
+    }, ms);
+    timerPulizia.unref?.();
+  }
+
+  config.appSettings?.subscribe?.(() => {
+    config.syncLiveEnv?.();
+    operazioni.aggiornaLimiti?.(config.liveEnv);
+    config.desktop?.applicaImpostazioniApp?.(config.liveEnv);
+    rescheduleCleanup();
+  });
+
   function start() {
     if (arresto || stato === 'chiusura' || stato === 'chiuso') return Promise.reject(new Error('Server arrestato: crea una nuova istanza.'));
     if (avvio) return avvio;
@@ -59,9 +78,11 @@ function createServer(options = {}) {
         trasporto.assertTransportSafe(esposto);
         trasporto.assertAuthSafe(esposto);
         vault.initialize();
+        config.syncLiveEnv?.();
         await identita.initialize();
         await dependencies.ScriptResults.puliziaVecchi();
-        const intervalloPulizia = Math.max(parseInt(config.env.CODEDB_CLEANUP_INTERVAL_MS, 10) || 6 * 3600 * 1000, 60000);
+        config.desktop?.applicaImpostazioniApp?.(config.liveEnv);
+        const intervalloPulizia = Math.max(parseInt((config.liveEnv || config.env).CODEDB_CLEANUP_INTERVAL_MS, 10) || 6 * 3600 * 1000, 60000);
         timerPulizia = setInterval(() => {
           Promise.resolve(dependencies.ScriptResults.puliziaVecchi()).catch(() => {});
         }, intervalloPulizia);

@@ -44,9 +44,10 @@ function normScope(scope) {
 }
 
 class AppStore {
-  constructor({ uri, dbName } = {}) {
+  constructor({ uri, dbName, env } = {}) {
     this.uri = uri ?? process.env.CODEDB_APP_DB_URI ?? '';
     this.dbName = dbName ?? process.env.CODEDB_APP_DB_NAME ?? 'codedb_control';
+    this.env = env || process.env;
     this.client = null;
     this.db = null;
   }
@@ -470,7 +471,7 @@ class AppStore {
       userId: String(user._id),
       ownerId: String(user.ownerId),
       createdAt: new Date(),
-      expiresAt: new Date(Date.now() + SESSION_TTL_MS),
+      expiresAt: new Date(Date.now() + Math.max(parseInt(this.env.CODEDB_SESSION_TTL_MS, 10) || SESSION_TTL_MS, 60 * 1000)),
       lastSeenAt: new Date(),
     });
     return token;

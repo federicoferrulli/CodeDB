@@ -122,11 +122,12 @@ function checked(name) { report.checks.push(name); console.log('OK', name); }
 
     await page.locator('#conn-settings-btn').focus();
     await page.keyboard.press('Enter');
-    await page.getByRole('menuitem', { name: 'Tema', exact: true }).click();
-    await page.waitForSelector('#modal-theme[data-arc-dialog="open"]');
+    await page.getByRole('menuitem', { name: 'Impostazioni', exact: true }).click();
+    await page.locator('#app-settings-panel').waitFor({ state: 'visible' });
+    await page.locator('#appset-theme-host .tema-card').first().waitFor({ state: 'visible' });
     await page.screenshot({ path: `${dir}/theme-1440.png` });
-    await page.keyboard.press('Escape');
-    checked('Arc Dropdown Menu: apertura da tastiera e comando Tema reale');
+    await page.locator('#app-settings-panel [data-appset-action="close"]').click();
+    checked('Arc Dropdown Menu: apertura da tastiera e comando Impostazioni reale');
 
     await page.evaluate(async () => {
       const { toast, showToast } = await import('/js/utils.js');

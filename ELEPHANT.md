@@ -56,7 +56,7 @@ npm run dev
 | Se devi isolare o localizzare… | Configurazione nel server da sorgenti |
 | --- | --- |
 | Profili di connessione e vault | `CODEDB_CONNECTIONS_FILE` sceglie il file INI locale. Il vault risiede accanto a quel file. `CODEDB_CONNECTIONS_DIR` sceglie la directory degli INI per owner. |
-| Audit e impostazioni MCP | `CODEDB_UI_AUDIT_FILE`, `CODEDB_MCP_AUDIT_FILE` e `CODEDB_MCP_SETTINGS_FILE` hanno percorsi distinti. Il log di attività di un canale e le impostazioni del gateway servono scopi diversi. |
+| Audit e impostazioni | `CODEDB_UI_AUDIT_FILE`, `CODEDB_MCP_AUDIT_FILE`, `CODEDB_MCP_SETTINGS_FILE` e `CODEDB_APP_SETTINGS_FILE` hanno percorsi distinti. I registri di attività e le configurazioni persistenti (`mcp-settings.json` e `app-settings.json`) servono scopi diversi. |
 | Copie persistenti e risultati temporanei | `CODEDB_BACKUPS_DIR` sceglie la radice dei backup. I percorsi dei client applicativi sono confinati alla radice autorizzata e, con RBAC, allo spazio del tenant. `CODEDB_SCRIPT_RESULTS_DIR` sceglie il deposito temporaneo delle schede dei risultati. |
 
 Per il valore effettivo considera anche gli override del launcher. Per una fixture, fornisci i percorsi prima di costruire l’istanza. [Risoluzione dei percorsi](server/configurazione.js) · [Policy delle destinazioni di backup](backup/lib/policy.js)
@@ -200,7 +200,7 @@ Le azioni UI e MCP hanno registri separati. `auditActor()` aggiunge i riferiment
 
 Quando un avviso globale compare o si espande, sidebar e workspace conservano le loro dimensioni. L’altezza dell’avviso determina quanto si può scorrere oltre il fondo per raggiungere l’ultima riga della griglia. [Stili delle notifiche](public/css/arc-theme.css) · [Prova di connessione](test/e2e-connection-feedback.js) · [Prova sull’ultima riga](test/e2e-uscita-editing.js)
 
-**Temi e accessibilità.** Riusa i token del workbench per colori, superfici, stati e focus. L’inizializzazione del tema in `index.html` evita un lampo della palette errata prima del caricamento dei moduli. Verifica temi chiaro, scuro e personalizzato, navigazione da tastiera e movimento ridotto. Per pannelli mobili considera viewport effettivo, tastiera su schermo e aree sicure. Navigator, sidebar ed editor usano `maniglia.js` per il ridimensionamento con puntatore e tastiera. I divisori tra pannelli Split-View gestiscono gli stessi tipi di input in `splitview.js`. [Token](public/css/tokens.css) · [Integrazione Arc](public/css/arc-theme.css) · [Tema](public/js/theme.js) · [Viewport](public/js/viewport.js) · [Maniglie](public/js/maniglia.js)
+**Temi, impostazioni e accessibilità.** Riusa i token del workbench per colori, superfici, stati e focus. L’inizializzazione del tema in `index.html` evita un lampo della palette errata prima del caricamento dei moduli. Verifica temi chiaro, scuro e personalizzato, navigazione da tastiera e movimento ridotto. Per pannelli mobili considera viewport effettivo, tastiera su schermo e aree sicure. Navigator, sidebar ed editor usano `maniglia.js` per il ridimensionamento con puntatore e tastiera. I divisori tra pannelli Split-View gestiscono gli stessi tipi di input in `splitview.js`. [Token](public/css/tokens.css) · [Integrazione Arc](public/css/arc-theme.css) · [Tema](public/js/theme.js) · [Impostazioni](public/js/app-settings-panel.js) · [Viewport](public/js/viewport.js) · [Maniglie](public/js/maniglia.js)
 
 ## Strumenti del workspace
 

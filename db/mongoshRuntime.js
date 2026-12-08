@@ -36,8 +36,9 @@ class MongoshRuntime {
   constructor(uri, {
     timeout = 60000,
     maxBytes = 32 * 1024 * 1024,
-    idleTimeoutMs = Math.max(parseInt(process.env.CODEDB_MONGOSH_IDLE_MS, 10) || DEFAULT_IDLE_MS, 0),
-    maxProcesses = Math.max(parseInt(process.env.CODEDB_MAX_MONGOSH_PROCESSES, 10) || DEFAULT_MAX_PROCESSI, 1),
+    env = process.env,
+    idleTimeoutMs = Math.max(parseInt(env.CODEDB_MONGOSH_IDLE_MS, 10) || DEFAULT_IDLE_MS, 0),
+    maxProcesses = Math.max(parseInt(env.CODEDB_MAX_MONGOSH_PROCESSES, 10) || DEFAULT_MAX_PROCESSI, 1),
     onEvent = () => {},
   } = {}) {
     // Applica il tetto globale di processi mongosh: se siamo al limite, libera il
@@ -66,7 +67,7 @@ class MongoshRuntime {
     processiAttivi.add(this);
     this.child = fork(path.join(__dirname, 'mongoshProcesso.cjs'), [], {
       windowsHide: true, stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
-      execArgv: ['--max-old-space-size=256'], env: envPulito(process.env),
+      execArgv: ['--max-old-space-size=256'], env: envPulito(env),
     });
     this.child.stderr.on('data', () => {});
     this.child.on('message', msg => {

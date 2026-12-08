@@ -78,9 +78,10 @@ const dir = 'test-reports/feedback';
     assert.deepEqual(await page.evaluate(() => animazioniFeedback), [140], 'Transizione breve sul pulsante');
     await page.evaluate(() => document.querySelector('#prova-feedback').remove());
 
-    // Il menu reale rende la preferenza raggiungibile e conferma la scelta.
+    // Il menu reale rende la preferenza raggiungibile da Strumenti -> Impostazioni -> Preferenze.
     await page.locator('#conn-settings-btn').click();
-    await page.getByRole('menuitem', { name: 'Feedback aptico: di sistema' }).click();
+    await page.getByRole('menuitem', { name: 'Impostazioni', exact: true }).click();
+    await page.getByRole('checkbox', { name: 'Vibrazione tattile su pulsanti e selezioni' }).click();
     await page.waitForFunction(() => localStorage.getItem('codedb:feedback-aptico') === 'off');
     await azzera();
     await page.evaluate(() => feedback.feedbackAptico('conferma'));
@@ -93,8 +94,10 @@ const dir = 'test-reports/feedback';
     });
     assert.deepEqual(await impulsi(), [], 'La preferenza sopravvive al ricaricamento');
     await page.locator('#conn-settings-btn').click();
-    await page.getByRole('menuitem', { name: 'Feedback aptico: disattivato' }).click();
+    await page.getByRole('menuitem', { name: 'Impostazioni', exact: true }).click();
+    await page.getByRole('checkbox', { name: 'Vibrazione tattile su pulsanti e selezioni' }).click();
     await page.waitForFunction(() => localStorage.getItem('codedb:feedback-aptico') === 'on');
+    await page.locator('#app-settings-panel [data-appset-action="close"]').click();
     await azzera();
     await page.evaluate(() => {
       for (let i = 0; i < 40; i++) feedback.feedbackAptico('selezione');

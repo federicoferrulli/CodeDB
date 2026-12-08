@@ -78,9 +78,9 @@ async function uploadGcs(store, files, log, signal) {
   }
 }
 
-async function uploadAzure(store, files, log, signal) {
+async function uploadAzure(store, files, log, signal, env = process.env) {
   const { BlobServiceClient } = requireOptional('@azure/storage-blob');
-  const cs = process.env.AZURE_STORAGE_CONNECTION_STRING;
+  const cs = env.AZURE_STORAGE_CONNECTION_STRING;
   if (!cs) throw new Error('Variabile AZURE_STORAGE_CONNECTION_STRING mancante per lo storage Azure.');
   const container = BlobServiceClient.fromConnectionString(cs).getContainerClient(store.bucket);
   for (const f of files) {
@@ -93,7 +93,7 @@ async function uploadAzure(store, files, log, signal) {
 
 // Carica l'intera cartella del backup sullo storage remoto, mantenendo la
 // struttura relativa sotto un prefisso che include l'id del backup.
-async function uploadBackupDir(store, backupDir, log, { signal } = {}) {
+async function uploadBackupDir(store, backupDir, log, { signal, env = process.env } = {}) {
   if (!store) return;
   signal?.throwIfAborted();
   // Il manifest si pubblica per ultimo: una copia remota interrotta non appare completa.
@@ -102,7 +102,7 @@ async function uploadBackupDir(store, backupDir, log, { signal } = {}) {
   log.info(`Upload di ${files.length} file su ${store.type}://${store.bucket}/${withId.prefix} ...`);
   if (store.type === 's3') await uploadS3(withId, files, log, signal);
   else if (store.type === 'gs') await uploadGcs(withId, files, log, signal);
-  else await uploadAzure(withId, files, log, signal);
+  else await uploadAzure(withId, files, log, signal, env);
 }
 
 module.exports = { parseStorage, uploadBackupDir, listFiles };

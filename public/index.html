@@ -16,6 +16,7 @@
   <link rel="stylesheet" href="css/arc-theme.css" />
   <link rel="stylesheet" href="css/workbench.css" />
   <link rel="stylesheet" href="css/mcp.css" />
+  <link rel="stylesheet" href="css/app-settings.css" />
   <link rel="stylesheet" href="css/transfers.css" />
   <script src="js/lucide.min.js"></script>
 
@@ -578,7 +579,11 @@
           title="Cambia la passphrase che protegge i segreti salvati">
           <i data-lucide="key-round"></i> Cambia Passphrase
         </button>
-        <button id="btn-scorciatoie" class="menu-item" type="button"
+        <button id="btn-app-settings" class="menu-item" type="button"
+          title="Preferenze e impostazioni dell’applicazione">
+          <i data-lucide="sliders-horizontal"></i> Impostazioni
+        </button>
+        <button id="btn-scorciatoie" class="menu-item hidden" type="button"
           title="Vedi e rimappa le scorciatoie da tastiera (valgono per tutto il tenant)">
           <i data-lucide="keyboard"></i> Scorciatoie da tastiera
         </button>
@@ -593,7 +598,7 @@
           title="Verifica se è disponibile una nuova versione di CodeDB">
           <i data-lucide="download-cloud"></i> Controlla Aggiornamenti
         </button>
-        <button id="btn-theme" class="menu-item" type="button"
+        <button id="btn-theme" class="menu-item hidden" type="button"
           title="Tema chiaro, scuro o personalizzato">
           <i data-lucide="palette"></i> Tema
         </button>

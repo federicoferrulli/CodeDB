@@ -282,6 +282,15 @@ function createModule({ config, dependencies, errori }) {
 
     // --- Applicazione --------------------------------------------------------
     'app:info': NON_TRACCIATO('informazioni statiche sulla versione'),
+    'app:settings:get': NON_TRACCIATO('lettura delle impostazioni dell’applicazione'),
+    'app:settings:update': {
+      op: 'Modifica impostazioni dell’applicazione',
+      dettagli: (_payload, res) => ({
+        chiavi: (res && res.changedKeys) || [],
+        riavvioRichiesto: !!(res && res.restartRequiredKeys && res.restartRequiredKeys.length),
+      }),
+    },
+    'app:settings:exportEnv': { op: 'Esportazione configurazione .env' },
     'artifact:validate': NON_TRACCIATO('validazione di input locale non fidato, senza effetti'),
     // Il ticket è una credenziale breve: l'emissione va nello storico, ma il
     // ticket stesso MAI — nei dettagli solo che cosa autorizza, non il segreto.

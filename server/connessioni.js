@@ -66,8 +66,10 @@ function createModule({ vault, dependencies, errori, config }) {
           port: parseInt(effective.port, 10) || dependencies.DbFactory.defaultPort(dbType),
         };
         const savedName = String(cfg.saved || '').trim();
+        const liveEnv = config?.liveEnv || config?.env;
         tunnel = await dependencies.openSshTunnel(effective, target, {
           allowHostAgent: isInstallAdmin(guardCtx?.principal, config?.env),
+          strictHostKey: String(liveEnv?.CODEDB_SSH_STRICT_HOST_KEY || '').trim().toLowerCase() === 'on',
           // ssh2 chiama questa funzione dentro hostVerifier, prima di inviare le
           // credenziali. Il test e la connessione reale passano entrambi da qui.
           persistNewHostKey: savedName ? (fingerprint) => {

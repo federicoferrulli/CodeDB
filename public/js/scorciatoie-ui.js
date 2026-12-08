@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 
 /* ---------------------------------------------------------------------------
  * Pannello "Scorciatoie da tastiera" (menu Impostazioni) e persistenza delle
@@ -189,6 +189,100 @@ export function apriPannelloScorciatoie() {
 
   overlay.classList.remove('hidden');
   disegna();
+}
+
+/**
+ * Monta il pannello interattivo delle scorciatoie inline dentro un contenitore
+ * (usato dalla tab Preferenze di Impostazioni). Ritorna una funzione di cleanup.
+ */
+export function mountScorciatoieSection(container) {
+  if (!container) return () => {};
+  container.innerHTML = `
+    <p class="scorciatoie-nota">Clicca una combinazione per cambiarla: quando il pulsante lampeggia,
+       premi la combinazione che vuoi. Esc annulla. Le scelte appartengono solo al tuo account.
+       Nel browser Ctrl+Tab e Ctrl+Shift+Tab possono essere riservati alle schede del browser:
+       in quel caso scegli altre combinazioni, oppure usa l’app desktop.</p>
+    <div class="appset-scorciatoie-lista"></div>
+    <p class="scorciatoie-errori hidden"></p>
+    <div class="scorciatoie-azioni">
+      <button type="button" class="ghost" data-action="scorciatoie-ripristina">Ripristina predefinite</button>
+    </div>`;
+  const lista = container.querySelector('.appset-scorciatoie-lista');
+  const box = container.querySelector('.scorciatoie-errori');
+  let inRegistrazione = null;
+
+  const disegna = () => {
+    const effettiva = mappaEffettiva(personali).mappa;
+    lista.innerHTML = CATALOGO.map((a) => {
+      const personalizzata = Boolean(personali[a.id]);
+      return `<div class="scorciatoie-riga${inRegistrazione === a.id ? ' attiva' : ''}" data-id="${esc(a.id)}">
+        <span class="scorciatoie-nome">${esc(a.etichetta)}
+          <em>${esc(a.descrizione)}</em></span>
+        <button type="button" class="btn-combo" data-registra="${esc(a.id)}"
+          title="Clicca e premi la nuova combinazione">
+          ${inRegistrazione === a.id ? 'Premi i tasti…' : esc(etichettaCombo(effettiva[a.id]) || '?')}
+          ${personalizzata ? ' *' : ''}</button>
+      </div>`;
+    }).join('');
+    const { errori } = mappaEffettiva(personali);
+    box.classList.toggle('hidden', !errori.length);
+    box.textContent = errori.join(' · ');
+  };
+
+  const salva = () => {
+    salvaScorciatoie(personali).then((esito) => {
+      if (esito.errori.length) {
+        notifica('Attenzione: ' + esito.errori[0], { tipo: 'errore', titolo: 'Scorciatoie' });
+      } else {
+        toast('Scorciatoie salvate.');
+      }
+    });
+  };
+
+  const onKeyDown = (e) => {
+    if (!inRegistrazione || !container.isConnected) return;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); inRegistrazione = null; disegna(); return; }
+    if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const testo = [e.ctrlKey || e.metaKey ? 'Ctrl' : '', e.altKey ? 'Alt' : '',
+      e.shiftKey ? 'Shift' : '', e.key.length === 1 ? e.key.toUpperCase() : e.key]
+      .filter(Boolean).join('+');
+    if (!normalizzaCombo(testo)) return;
+    personali[inRegistrazione] = testo;
+    inRegistrazione = null;
+    disegna();
+    salva();
+  };
+  document.addEventListener('keydown', onKeyDown, true);
+
+  const onClick = (e) => {
+    const regBtn = e.target.closest('[data-registra]');
+    if (regBtn) {
+      inRegistrazione = regBtn.dataset.registra;
+      disegna();
+      return;
+    }
+    const resetBtn = e.target.closest('[data-action="scorciatoie-ripristina"]');
+    if (resetBtn) {
+      personali = {};
+      inRegistrazione = null;
+      disegna();
+      salvaScorciatoie({}).then(() => toast('Scorciatoie ripristinate.'));
+    }
+  };
+  container.addEventListener('click', onClick);
+
+  const onSync = () => { if (!inRegistrazione) disegna(); };
+  document.addEventListener('codedb:scorciatoie', onSync);
+
+  disegna();
+
+  return () => {
+    document.removeEventListener('keydown', onKeyDown, true);
+    document.removeEventListener('codedb:scorciatoie', onSync);
+    container.removeEventListener('click', onClick);
+  };
 }
 
 /** Aggancia la voce di menu e carica le preferenze personali all'avvio. */

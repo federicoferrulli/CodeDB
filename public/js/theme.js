@@ -160,7 +160,7 @@ export function initTheme() {
     mediaScuro = window.matchMedia('(prefers-color-scheme: dark)');
     const seSistemaCambia = () => {
       if (temaCorrente() === 'auto' && !inModifica) applicaTema('auto');
-      if (!$('#modal-theme')?.classList.contains('hidden')) disegnaElenco();
+      if (!$('#modal-theme')?.classList.contains('hidden') || themeInlineHost) disegnaElenco();
     };
     if (mediaScuro.addEventListener) mediaScuro.addEventListener('change', seSistemaCambia);
     else if (mediaScuro.addListener) mediaScuro.addListener(seSistemaCambia);   // Safari vecchi
@@ -454,8 +454,7 @@ function disegnaEditor() {
   p.innerHTML = `
     <div class="tema-editor-head">
       <h3>${esc(t.nome)}</h3>
-      <p class="modal-hint">Anteprima dal vivo sul workspace. Salva e applica per conservare i colori;
-        con Annulla o chiudendo la finestra torni al tema in uso.</p>
+      <p class="modal-hint">Anteprima dal vivo.</p>
     </div>
 
     <div class="tema-editor-riga">
@@ -465,7 +464,6 @@ function disegnaEditor() {
       </label>
       <label class="tema-campo">
         <span class="tema-campo-nome">Base</span>
-        <span class="tema-campo-desc">Decide il verso di velature, ombre e colori del codice</span>
         <select id="tema-base">
           <option value="dark" ${t.base === 'dark' ? 'selected' : ''}>Scura</option>
           <option value="light" ${t.base === 'light' ? 'selected' : ''}>Chiara</option>
@@ -659,6 +657,44 @@ export function tokenTema(nome, fallback = '') {
     const v = getComputedStyle(document.documentElement).getPropertyValue(nome).trim();
     return v || fallback;
   } catch { return fallback; }
+}
+
+/** Monta i controlli reali del tema inline dentro il pannello Impostazioni. */
+let themeInlineHost = null;
+let themeHomeModal = null;
+let themeMovedNodes = [];
+
+export function mountThemeSection(host) {
+  if (!host) return;
+  const modal = $('#modal-theme .tema-modal');
+  if (!modal) return;
+  themeHomeModal = modal;
+  if (themeInlineHost !== host) {
+    themeInlineHost = host;
+    const nodes = [
+      $('#theme-list'),
+      modal.querySelector('.catalog-toolbar') || $('#theme-list')?.parentElement?.querySelector('.catalog-toolbar'),
+      $('#theme-editor'),
+      $('#tema-import-file'),
+    ].filter(Boolean);
+    themeMovedNodes = nodes;
+    for (const n of nodes) host.appendChild(n);
+  }
+  chiudiEditor();
+  disegnaElenco();
+  requestAnimationFrame(() => aggiornaSelezione());
+}
+
+export function unmountThemeSection() {
+  if (!themeInlineHost || !themeHomeModal) return;
+  const ripristina = Boolean(inModifica);
+  fermaAnteprima();
+  inModifica = null;
+  $('#theme-editor')?.classList.add('hidden');
+  if (ripristina) applicaTema(temaCorrente());
+  for (const n of themeMovedNodes) themeHomeModal.appendChild(n);
+  themeInlineHost = null;
+  themeMovedNodes = [];
 }
 
 /** `true` se il tema in vigore è chiaro. */
