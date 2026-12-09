@@ -16,6 +16,7 @@ function fixture(root, version = '1.2.3-beta.1', release = true) {
       sha512: assets.hash(path.join(dir, url), 'sha512', 'base64'), size: fs.statSync(path.join(dir, url)).size }));
     if (files.length) fs.writeFileSync(path.join(dir, target.startsWith('mac') ? 'latest-mac.yml' : target === 'win' ? 'latest.yml' : 'latest-linux.yml'),
       yaml.dump({ version, files, path: files[0].url, sha512: files[0].sha512 }));
+    if (target === 'android' && release) assets.scriviManifestAndroid(dir, version, 100);
   }
   return incoming;
 }
@@ -88,6 +89,14 @@ module.exports = (async () => {
     fs.renameSync(path.join(dest, 'canale-errato.yml'), meta);
     const missing = path.join(source, 'linux', assets.richiesti('linux', '1.2.3-beta.1', true).find(n => n.endsWith('.rpm'))); fs.unlinkSync(missing);
     assert.throws(() => assets.verifica(path.dirname(missing), '1.2.3-beta.1', ['linux'], true), /obbligatorio mancante/);
+    const androidMetaName = assets.nomeManifestAndroid('1.2.3-beta.1');
+    const androidMeta = path.join(dest, androidMetaName), originalAndroidMeta = fs.readFileSync(androidMeta);
+    assert.equal(assets.metadatiAndroid(dest, androidMetaName, '1.2.3-beta.1').versionCode, 100);
+    for (const mutation of [m => m.size++, m => { m.sha256 = '0'.repeat(64); }, m => { m.apk = '../altro.apk'; }, m => { m.versionCode = 0; }, m => { m.prerelease = false; }]) {
+      const info = JSON.parse(originalAndroidMeta.toString()); mutation(info); fs.writeFileSync(androidMeta, JSON.stringify(info));
+      assert.throws(() => assets.metadatiAndroid(dest, androidMetaName, '1.2.3-beta.1'));
+    }
+    fs.writeFileSync(androidMeta, originalAndroidMeta);
     assets.verificaManifest(dest);
     console.log('OK firma: schema installato, credenziali assenti/incomplete, modalità obbligatoria, metadati e checksum; fixture negative rilevate e ripristinate.');
   } finally { fs.rmSync(temp, { recursive: true, force: true }); }

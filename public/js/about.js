@@ -17,6 +17,7 @@
  * ------------------------------------------------------------------------- */
 
 import { $, emit, esc, toast, conCaricamento, notifica } from './utils.js';
+import { initMobileUpdates } from './mobile-updates.js';
 
 let dati = null;
 
@@ -64,7 +65,7 @@ async function initAggiornamentiDesktop() {
 }
 
 export function initAbout() {
-  initAggiornamentiDesktop();
+  if (!initMobileUpdates()) initAggiornamentiDesktop();
 
   const btn = $('#btn-about');
   if (btn) {

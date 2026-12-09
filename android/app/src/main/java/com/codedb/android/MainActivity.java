@@ -50,6 +50,7 @@ public class MainActivity extends Activity {
     private final Runnable loadTimeout = () -> showStartupError("Il caricamento sta impiegando più del previsto. Riprova ad aprire l'interfaccia.");
     private boolean destroyed;
     private long lastHaptic = -1000;
+    private Aggiornamenti aggiornamenti;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -74,6 +75,8 @@ public class MainActivity extends Activity {
                 android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::handleBack);
         }
         Runtime.start(this);
+        Aggiornamenti.pulisciCache(this);
+        aggiornamenti = new Aggiornamenti(this, this::inviaEventoAggiornamento);
         waitForServer();
     }
 
@@ -247,6 +250,8 @@ public class MainActivity extends Activity {
                                 splash.completa(() -> { if (!destroyed) content.removeView(splash); });
                             }
                         });
+                    } else if (command.optString("op").startsWith("update:") && aggiornamenti != null) {
+                        aggiornamenti.gestisciComando(command);
                     }
                 } catch (Exception ignored) { /* Un messaggio malformato non modifica la cornice nativa. */ }
             });
@@ -409,8 +414,19 @@ public class MainActivity extends Activity {
             if (web.canGoBack()) web.goBack(); else moveTaskToBack(true);
         });
     }
+    private void inviaEventoAggiornamento(JSONObject payload) {
+        handler.post(() -> {
+            if (destroyed || web == null) return;
+            web.evaluateJavascript("window.__codedbUpdateEvent && window.__codedbUpdateEvent(" + payload.toString() + ")", null);
+        });
+    }
+    @Override protected void onResume() {
+        super.onResume();
+        if (aggiornamenti != null) aggiornamenti.onResume();
+    }
     @Override protected void onDestroy() {
         destroyed = true;
+        if (aggiornamenti != null) aggiornamenti.distruggi();
         handler.removeCallbacksAndMessages(null);
         if (chooser != null) chooser.onReceiveValue(null);
         fileExecutor.execute(this::closeDownload);

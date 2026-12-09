@@ -210,6 +210,23 @@
     </div>
   </div>
 
+  <!-- Aggiornamenti in-app Android (mostrati solo dentro la shell mobile). -->
+  <div id="mobile-update-banner" class="mobile-update-banner hidden" role="status" aria-live="polite">
+    <span class="mobile-update-banner-text"></span>
+    <div class="mobile-update-banner-actions">
+      <button type="button" class="btn-primary btn-xs" id="mobile-update-banner-open">Dettagli</button>
+      <button type="button" class="btn-secondary btn-xs" id="mobile-update-banner-ignore">Ignora</button>
+    </div>
+  </div>
+
+  <div id="mobile-update-overlay" class="overlay hidden">
+    <div class="modal mobile-update-modal">
+      <button type="button" class="onb-chiudi onb-chiudi-modale" id="mobile-update-close"
+        aria-label="Chiudi">✕</button>
+      <div id="mobile-update-body"></div>
+    </div>
+  </div>
+
   <!-- ============ Guida introduttiva (Impostazioni → Guida) ==================
        Contenitore unico per benvenuto, hub della guida e novità di versione: il
        corpo è riscritto da `onboarding.js` perché i tre contenuti hanno struttura

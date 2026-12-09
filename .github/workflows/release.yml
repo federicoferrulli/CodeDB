@@ -346,6 +346,7 @@ jobs:
           mkdir -p dist
           cp android/app/build/outputs/apk/release/app-release.apk "dist/CodeDB-$VERSIONE-android.apk"
           cp android/app/build/outputs/bundle/release/app-release.aab "dist/CodeDB-$VERSIONE-android.aab"
+          node tools/release-assets.cjs manifest-android dist
       - name: APK debug installabile senza credenziali
         if: needs.verifica.outputs.firmata != 'true'
         env:

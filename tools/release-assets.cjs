@@ -20,6 +20,70 @@ function elenco(dir) {
     return name;
   });
 }
+const manifestAndroid = name => /^(?:latest|[a-z0-9]+)-android\.json$/i.test(name);
+function nomeManifestAndroid(version) {
+  const channel = require('semver').prerelease(version)?.[0];
+  return `${channel ? String(channel).toLowerCase() : 'latest'}-android.json`;
+}
+function scriviManifestAndroid(dir, version, versionCode) {
+  const code = Number(versionCode);
+  if (!Number.isSafeInteger(code) || code < 1 || code > 2100000000) {
+    throw new Error('ANDROID_VERSION_CODE deve essere compreso fra 1 e 2100000000.');
+  }
+  const apk = `CodeDB-${version}-android.apk`;
+  const file = path.join(dir, apk);
+  if (!fs.existsSync(file) || !fs.lstatSync(file).isFile()) {
+    throw new Error(`APK Android mancante per il manifest: ${apk}`);
+  }
+  const channel = require('semver').prerelease(version)?.[0];
+  const name = nomeManifestAndroid(version);
+  const payload = {
+    schemaVersion: 1,
+    version,
+    versionCode: code,
+    prerelease: Boolean(channel),
+    channel: channel ? String(channel).toLowerCase() : 'latest',
+    apk,
+    sha256: hash(file, 'sha256', 'hex'),
+    size: fs.statSync(file).size,
+    releaseDate: new Date().toISOString(),
+  };
+  fs.writeFileSync(path.join(dir, name), `${JSON.stringify(payload, null, 2)}\n`);
+  return name;
+}
+function metadatiAndroid(dir, name, version) {
+  if (!manifestAndroid(name) || name !== nomeManifestAndroid(version)) {
+    throw new Error(`Nome manifest Android non valido: ${name}`);
+  }
+  let info;
+  try { info = JSON.parse(fs.readFileSync(path.join(dir, name), 'utf8')); }
+  catch { throw new Error(`Manifest Android JSON non valido: ${name}`); }
+  const prerelease = require('semver').prerelease(version) !== null;
+  if (!info || info.schemaVersion !== 1 || info.version !== version) {
+    throw new Error(`Metadati Android non validi: ${name}`);
+  }
+  if (!Number.isSafeInteger(info.versionCode) || info.versionCode < 1 || info.versionCode > 2100000000) {
+    throw new Error(`versionCode Android non valido nel manifest: ${name}`);
+  }
+  if (info.prerelease !== prerelease) {
+    throw new Error(`Flag prerelease incoerente nel manifest Android: ${name}`);
+  }
+  const atteso = `CodeDB-${version}-android.apk`;
+  if (typeof info.apk !== 'string' || !nomeSicuro(info.apk) || info.apk !== atteso) {
+    throw new Error(`Nome APK non valido nel manifest Android: ${name}`);
+  }
+  const file = path.join(dir, info.apk);
+  if (!fs.existsSync(file) || !fs.lstatSync(file).isFile()) {
+    throw new Error(`APK mancante per il manifest Android: ${info.apk}`);
+  }
+  if (info.sha256 !== hash(file, 'sha256', 'hex')) {
+    throw new Error(`SHA256 errato nel manifest Android: ${info.apk}`);
+  }
+  if (info.size !== fs.statSync(file).size) {
+    throw new Error(`Dimensione errata nel manifest Android: ${info.apk}`);
+  }
+  return info;
+}
 function metadati(dir, name, version) {
   const info = yaml.load(fs.readFileSync(path.join(dir, name), 'utf8'));
   if (info?.version !== version || !Array.isArray(info.files) || !info.files.length) throw new Error(`Metadati aggiornamento non validi: ${name}`);
@@ -51,6 +115,11 @@ function verifica(dir, version, targets, release) {
       throw new Error(`Metadati del canale mancanti per ${target}.`);
     }
   }
+  if (targets.includes('android') && release) {
+    const androidMeta = nomeManifestAndroid(version);
+    if (!names.includes(androidMeta)) throw new Error(`Metadati del canale mancanti per android (${androidMeta}).`);
+    metadatiAndroid(dir, androidMeta, version);
+  }
   for (const target of targets) for (const name of richiesti(target, version, release)) {
     if (!names.includes(name) || !fs.statSync(path.join(dir, name)).size) throw new Error(`Asset obbligatorio mancante: ${name}`);
   }
@@ -68,10 +137,11 @@ function stage(source, dest, target, version, release) {
   if (fs.existsSync(dest) && fs.readdirSync(dest).length) throw new Error('La destinazione degli asset deve essere vuota.');
   fs.mkdirSync(dest, { recursive: true });
   for (const name of fs.readdirSync(source).sort()) {
-    if (!nomeSicuro(name) || name.startsWith('builder-') || !/\.(exe|dmg|zip|AppImage|deb|rpm|apk|aab|blockmap|yml)$/.test(name)) continue;
+    if (!nomeSicuro(name) || name.startsWith('builder-') || !(/\.(exe|dmg|zip|AppImage|deb|rpm|apk|aab|blockmap|yml)$/.test(name) || manifestAndroid(name))) continue;
     const file = path.join(source, name);
     if (!fs.lstatSync(file).isFile()) throw new Error(`Asset non regolare: ${name}`);
     if (name.endsWith('.yml')) metadati(source, name, version);
+    if (manifestAndroid(name)) metadatiAndroid(source, name, version);
     fs.copyFileSync(file, path.join(dest, name), fs.constants.COPYFILE_EXCL);
   }
   verifica(dest, version, [target], release);
@@ -174,16 +244,17 @@ function verificaFirmaPubblica(dir, env = process.env) {
     fs.rmSync(temp, { recursive: true, force: true });
   }
 }
-module.exports = { nomeSicuro, hash, percorsoGpg, elenco, richiesti, metadati, verifica, stage, raccogli, manifest, verificaManifest, firmaManifest, verificaFirmaPubblica };
+module.exports = { nomeSicuro, hash, percorsoGpg, elenco, richiesti, metadati, nomeManifestAndroid, scriviManifestAndroid, metadatiAndroid, verifica, stage, raccogli, manifest, verificaManifest, firmaManifest, verificaFirmaPubblica };
 if (require.main === module) {
   try {
     const [cmd, source, dest, target] = process.argv.slice(2);
     const version = versione(require('../package.json').version).version;
     if (cmd === 'stage') stage(source, dest, target, version, process.env.CODEDB_RELEASE === 'true');
+    else if (cmd === 'manifest-android') scriviManifestAndroid(source, version, process.env.ANDROID_VERSION_CODE);
     else if (cmd === 'raccogli') { raccogli(source, dest, version, process.env.CODEDB_RELEASE === 'true'); firmaManifest(dest); }
     else if (cmd === 'manifest') firmaManifest(source);
     else if (cmd === 'verifica') { verificaManifest(source); verificaFirmaPubblica(source); }
-    else throw new Error('Uso: release-assets.cjs stage|raccogli|manifest|verifica sorgente [destinazione] [target]');
+    else throw new Error('Uso: release-assets.cjs stage|manifest-android|raccogli|manifest|verifica sorgente [destinazione] [target]');
     console.log('Asset e integrità verificati.');
   } catch (e) { console.error(e.message); process.exitCode = 1; }
 }
