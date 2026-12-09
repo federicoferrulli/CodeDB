@@ -6,7 +6,7 @@ const { isFileIoSql } = require('../auth/capabilities');
 const qid = n => quotaSempre(n, 'mysql');
 
 const IDENT_MYSQL = '(?:`(?:[^`]|``)+`|[A-Za-z_][A-Za-z0-9_$]*)';
-const CLAUSOLE_SHOW_CREATE_SICURE = [
+const CLAUSOLE_SHOW_CREATE_SEMPLICI = [
   /^SRID\s+\d+$/i,
   /^INVISIBLE$/i,
   /^(?:NOT\s+)?ENFORCED$/i,
@@ -18,23 +18,45 @@ const CLAUSOLE_SHOW_CREATE_SICURE = [
   /^(?:DEFAULT\s+)?(?:CHARACTER\s+SET|CHARSET|COLLATE)\s*=?\s*[A-Za-z0-9_]+(?:\s+COLLATE\s*=?\s*[A-Za-z0-9_]+)?$/i,
   /^(?:ROW_FORMAT|KEY_BLOCK_SIZE|STATS_PERSISTENT|STATS_AUTO_RECALC|STATS_SAMPLE_PAGES|COMPRESSION|AUTOEXTEND_SIZE|ENGINE_ATTRIBUTE|SECONDARY_ENGINE|SECONDARY_ENGINE_ATTRIBUTE)\s*=\s*(?:'(?:[^'\\]|\\.|'')*'|[A-Za-z0-9_]+)$/i,
   /^(?:WITH\s+SYSTEM\s+VERSIONING|COMPRESSED)$/i,
-  new RegExp(`^(?:CONSTRAINT\\s+${IDENT_MYSQL}\\s+)?CHECK\\s*\\([\\s\\S]+\\)(?:\\s+(?:NOT\\s+)?ENFORCED)?$`, 'i'),
-  /^PARTITION\s+BY\s+(?:LINEAR\s+)?(?:HASH|KEY|RANGE|LIST)\b[\s\S]+$/i,
 ];
 
-// Verifica fuori da stringhe e identificatori quotati che il corpo del commento
-// versionato non contenga `;`, commenti annidati né parentesi sbilanciate.
-function corpoClausolaPulito(body) {
+const PAROLE_VIETATE_COMPLESSE = new Set([
+  'DROP', 'DELETE', 'INSERT', 'UPDATE', 'SELECT', 'UNION', 'ALTER',
+  'CREATE', 'TRUNCATE', 'RENAME', 'GRANT', 'REVOKE', 'CALL',
+  'EXECUTE', 'PREPARE', 'DEALLOCATE', 'HANDLER', 'LOAD',
+  'OUTFILE', 'DUMPFILE', 'LOCK', 'UNLOCK', 'FLUSH', 'SHUTDOWN',
+  'INSTALL', 'UNINSTALL', 'INTO',
+]);
+
+const isWord = (tk, upper) => tk?.type === 'word' && (upper == null || tk.upper === upper);
+const isIdent = (tk) => Boolean(tk && (tk.type === 'ident' || (tk.type === 'word' && /^[A-Za-z_][A-Za-z0-9_$]*$/.test(tk.value))));
+const isDigits = (tk) => tk?.type === 'word' && /^\d+$/.test(tk.value);
+const isSymbol = (tk, ch) => tk?.type === 'symbol' && tk.value === ch;
+
+// Tokenizza il corpo del commento versionato rifiutando fuori da stringhe/identificatori
+// `;`, commenti a blocchi (`/*`, `*/`), commenti di linea (`#`, `--`), quote non chiuse
+// e parentesi sbilanciate. Restituisce `null` se il corpo non è strutturalmente pulito.
+function tokenizzaCorpoClausola(body) {
+  const tokens = [];
   let depth = 0;
   let i = 0;
   while (i < body.length) {
     const c = body[i];
     const next = body[i + 1];
+    if (/\s/.test(c)) { i++; continue; }
+    if (c === ';') return null;
+    if (c === '#') return null;
+    if (c === '-' && next === '-') return null;
+    if ((c === '/' && next === '*') || (c === '*' && next === '/')) return null;
     if (c === "'" || c === '"' || c === '`') {
-      i++;
+      const start = i++;
       let closed = false;
       while (i < body.length) {
-        if (body[i] === '\\' && c !== '`') { i += 2; continue; }
+        if (body[i] === '\\' && c !== '`') {
+          if (i + 1 >= body.length) return null;
+          i += 2;
+          continue;
+        }
         if (body[i] === c) {
           if (body[i + 1] === c) { i += 2; continue; }
           i++;
@@ -43,27 +65,249 @@ function corpoClausolaPulito(body) {
         }
         i++;
       }
-      if (!closed) return false;
+      if (!closed) return null;
+      const raw = body.slice(start, i);
+      tokens.push({ type: c === '`' ? 'ident' : 'string', value: raw, upper: '', depth });
       continue;
     }
-    if (c === ';') return false;
-    if ((c === '/' && next === '*') || (c === '*' && next === '/')) return false;
-    if (c === '(') depth++;
-    else if (c === ')') {
-      depth--;
-      if (depth < 0) return false;
+    if (/[A-Za-z0-9_$]/.test(c)) {
+      const start = i++;
+      while (i < body.length && /[A-Za-z0-9_$]/.test(body[i])) i++;
+      const value = body.slice(start, i);
+      tokens.push({ type: 'word', value, upper: value.toUpperCase(), depth });
+      continue;
     }
+    if (c === '(') {
+      tokens.push({ type: 'symbol', value: '(', upper: '(', depth });
+      depth++;
+      i++;
+      continue;
+    }
+    if (c === ')') {
+      depth--;
+      if (depth < 0) return null;
+      tokens.push({ type: 'symbol', value: ')', upper: ')', depth });
+      i++;
+      continue;
+    }
+    tokens.push({ type: 'symbol', value: c, upper: c, depth });
     i++;
   }
-  return depth === 0;
+  return depth === 0 ? tokens : null;
+}
+
+function contieneClausolaPericolosa(tokens) {
+  for (let i = 0; i < tokens.length; i++) {
+    const tk = tokens[i];
+    if (tk.type !== 'word') continue;
+    if (PAROLE_VIETATE_COMPLESSE.has(tk.upper)) return true;
+    if ((tk.upper === 'DATA' || tk.upper === 'INDEX')
+      && tokens[i + 1]?.type === 'word'
+      && tokens[i + 1].upper === 'DIRECTORY') {
+      return true;
+    }
+  }
+  return false;
+}
+
+function trovaChiusuraParen(tokens, openIdx) {
+  const open = tokens[openIdx];
+  if (!isSymbol(open, '(')) return -1;
+  const targetDepth = open.depth;
+  for (let i = openIdx + 1; i < tokens.length; i++) {
+    if (isSymbol(tokens[i], ')') && tokens[i].depth === targetDepth) return i;
+  }
+  return -1;
+}
+
+function separaElementiParen(tokens, openIdx, closeIdx) {
+  const itemDepth = tokens[openIdx].depth + 1;
+  const items = [];
+  let start = openIdx + 1;
+  for (let i = openIdx + 1; i < closeIdx; i++) {
+    if (isSymbol(tokens[i], ',') && tokens[i].depth === itemDepth) {
+      if (i === start) return null;
+      items.push([start, i]);
+      start = i + 1;
+    }
+  }
+  if (start >= closeIdx) return null;
+  items.push([start, closeIdx]);
+  return items;
+}
+
+// Verifica strutturalmente `[CONSTRAINT <ident>] CHECK (<expr>) [[NOT] ENFORCED]`
+// senza regex greedy: dopo la `)` che chiude esattamente la prima `(` di `CHECK`
+// sono ammessi solo fine stringa, `ENFORCED` o `NOT ENFORCED`.
+function clausolaCheckSicura(tokens) {
+  let i = 0;
+  if (isWord(tokens[i], 'CONSTRAINT')) {
+    i++;
+    if (!isIdent(tokens[i])) return false;
+    i++;
+  }
+  if (!isWord(tokens[i], 'CHECK')) return false;
+  i++;
+  const close = trovaChiusuraParen(tokens, i);
+  if (close < 0 || close === i + 1) return false;
+  if (contieneClausolaPericolosa(tokens.slice(i + 1, close))) return false;
+  const tail = tokens.slice(close + 1);
+  if (tail.length === 0) return true;
+  if (tail.length === 1 && isWord(tail[0], 'ENFORCED')) return true;
+  if (tail.length === 2 && isWord(tail[0], 'NOT') && isWord(tail[1], 'ENFORCED')) return true;
+  return false;
+}
+
+function leggiOpzioniPartizione(tokens, start, end) {
+  let i = start;
+  while (i < end) {
+    if (isSymbol(tokens[i], '(')) break;
+    if (isWord(tokens[i], 'STORAGE')) {
+      i++;
+      if (!isWord(tokens[i], 'ENGINE')) return -1;
+    }
+    if (isWord(tokens[i], 'ENGINE')) {
+      i++;
+      if (i < end && isSymbol(tokens[i], '=')) i++;
+      if (i >= end || (!isIdent(tokens[i]) && tokens[i].type !== 'string')) return -1;
+      i++;
+      continue;
+    }
+    if (isWord(tokens[i], 'COMMENT')) {
+      i++;
+      if (i < end && isSymbol(tokens[i], '=')) i++;
+      if (i >= end || tokens[i].type !== 'string') return -1;
+      i++;
+      continue;
+    }
+    if (isWord(tokens[i], 'MIN_ROWS') || isWord(tokens[i], 'MAX_ROWS') || isWord(tokens[i], 'NODEGROUP')) {
+      i++;
+      if (i < end && isSymbol(tokens[i], '=')) i++;
+      if (i >= end || !isDigits(tokens[i])) return -1;
+      i++;
+      continue;
+    }
+    if (isWord(tokens[i], 'TABLESPACE')) {
+      i++;
+      if (i < end && isSymbol(tokens[i], '=')) i++;
+      if (i >= end || !isIdent(tokens[i])) return -1;
+      i++;
+      continue;
+    }
+    return -1;
+  }
+  return i;
+}
+
+function definizionePartizioneSicura(tokens, start, end) {
+  let i = start;
+  if (!isWord(tokens[i], 'PARTITION')) return false;
+  i++;
+  if (i >= end || !isIdent(tokens[i])) return false;
+  i++;
+  if (i < end && isWord(tokens[i], 'VALUES')) {
+    i++;
+    if (i + 1 < end && isWord(tokens[i], 'LESS') && isWord(tokens[i + 1], 'THAN')) {
+      i += 2;
+      if (i < end && isWord(tokens[i], 'MAXVALUE')) {
+        i++;
+      } else {
+        const close = trovaChiusuraParen(tokens, i);
+        if (close < 0 || close === i + 1 || close >= end) return false;
+        if (contieneClausolaPericolosa(tokens.slice(i + 1, close))) return false;
+        i = close + 1;
+      }
+    } else if (i < end && isWord(tokens[i], 'IN')) {
+      i++;
+      const close = trovaChiusuraParen(tokens, i);
+      if (close < 0 || close === i + 1 || close >= end) return false;
+      if (contieneClausolaPericolosa(tokens.slice(i + 1, close))) return false;
+      i = close + 1;
+    } else {
+      return false;
+    }
+  }
+  i = leggiOpzioniPartizione(tokens, i, end);
+  if (i < 0) return false;
+  if (i < end) {
+    const subClose = trovaChiusuraParen(tokens, i);
+    if (subClose !== end - 1) return false;
+    const subs = separaElementiParen(tokens, i, subClose);
+    if (!subs) return false;
+    for (const [s, e] of subs) {
+      if (!isWord(tokens[s], 'SUBPARTITION') || s + 1 >= e || !isIdent(tokens[s + 1])) return false;
+      if (leggiOpzioniPartizione(tokens, s + 2, e) !== e) return false;
+    }
+    i = subClose + 1;
+  }
+  return i === end;
+}
+
+function leggiTipoPartizione(tokens, i, { allowRangeList }) {
+  if (isWord(tokens[i], 'LINEAR')) i++;
+  const kind = tokens[i];
+  if (!isWord(kind)) return -1;
+  const k = kind.upper;
+  if (k !== 'HASH' && k !== 'KEY' && (!allowRangeList || (k !== 'RANGE' && k !== 'LIST'))) return -1;
+  i++;
+  if (k === 'KEY' && isWord(tokens[i], 'ALGORITHM')) {
+    i++;
+    if (!isSymbol(tokens[i], '=')) return -1;
+    i++;
+    if (!isDigits(tokens[i])) return -1;
+    i++;
+  } else if ((k === 'RANGE' || k === 'LIST') && isWord(tokens[i], 'COLUMNS')) {
+    i++;
+  }
+  const close = trovaChiusuraParen(tokens, i);
+  if (close < 0) return -1;
+  if (k !== 'KEY' && close === i + 1) return -1;
+  if (contieneClausolaPericolosa(tokens.slice(i + 1, close))) return -1;
+  return close + 1;
+}
+
+function clausolaPartitionSicura(tokens) {
+  if (!isWord(tokens[0], 'PARTITION') || !isWord(tokens[1], 'BY')) return false;
+  if (contieneClausolaPericolosa(tokens)) return false;
+  let i = leggiTipoPartizione(tokens, 2, { allowRangeList: true });
+  if (i < 0) return false;
+  if (isWord(tokens[i], 'PARTITIONS')) {
+    i++;
+    if (!isDigits(tokens[i])) return false;
+    i++;
+  }
+  if (isWord(tokens[i], 'SUBPARTITION') && isWord(tokens[i + 1], 'BY')) {
+    i = leggiTipoPartizione(tokens, i + 2, { allowRangeList: false });
+    if (i < 0) return false;
+    if (isWord(tokens[i], 'SUBPARTITIONS')) {
+      i++;
+      if (!isDigits(tokens[i])) return false;
+      i++;
+    }
+  }
+  if (i < tokens.length) {
+    const close = trovaChiusuraParen(tokens, i);
+    if (close !== tokens.length - 1) return false;
+    const entries = separaElementiParen(tokens, i, close);
+    if (!entries) return false;
+    for (const [s, e] of entries) {
+      if (!definizionePartizioneSicura(tokens, s, e)) return false;
+    }
+    i = close + 1;
+  }
+  return i === tokens.length;
 }
 
 function clausolaShowCreateSicura(body) {
   const trimmed = String(body || '').trim();
   if (!trimmed) return false;
-  if (!corpoClausolaPulito(trimmed)) return false;
   if (isFileIoSql(trimmed)) return false;
-  return CLAUSOLE_SHOW_CREATE_SICURE.some(re => re.test(trimmed));
+  const tokens = tokenizzaCorpoClausola(trimmed);
+  if (!tokens || !tokens.length) return false;
+  if (CLAUSOLE_SHOW_CREATE_SEMPLICI.some(re => re.test(trimmed))) return true;
+  if (clausolaCheckSicura(tokens)) return true;
+  if (clausolaPartitionSicura(tokens)) return true;
+  return false;
 }
 
 /**

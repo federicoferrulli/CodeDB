@@ -384,14 +384,22 @@ async function main() {
   \`inv\` int DEFAULT NULL /*!80023 INVISIBLE */,
   \`cf\` int /*!50606 STORAGE MEMORY */ /*!50606 COLUMN_FORMAT FIXED */ DEFAULT NULL,
   \`lit\` varchar(80) DEFAULT '/*!80003 SRID 4326 */' COMMENT '/*!50100 nota */',
+  \`select\` int DEFAULT 1,
   PRIMARY KEY (\`id\`),
   KEY \`idx_inv\` (\`inv\`) /*!80000 INVISIBLE */,
   FULLTEXT KEY \`ft\` (\`lit\`) /*!50100 WITH PARSER \`ngram\` */,
-  CONSTRAINT \`t_chk_1\` CHECK ((\`id\` > 0)) /*!80016 NOT ENFORCED */
+  CONSTRAINT \`t_chk_1\` CHECK ((\`id\` > 0)) /*!80016 NOT ENFORCED */,
+  /*!80016 CONSTRAINT \`t_chk_2\` CHECK ((\`select\` > -1) AND (\`lit\` <> '-- ok # stringa')) ENFORCED */
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
 /*!50100 PARTITION BY RANGE (\`id\`)
-(PARTITION p0 VALUES LESS THAN (10) ENGINE = InnoDB,
- PARTITION p1 VALUES LESS THAN MAXVALUE ENGINE = InnoDB) */`;
+SUBPARTITION BY HASH (\`id\`)
+SUBPARTITIONS 2
+(PARTITION p0 VALUES LESS THAN (10) COMMENT = 'fascia 0'
+ (SUBPARTITION s0 ENGINE = InnoDB,
+  SUBPARTITION s1 ENGINE = InnoDB),
+ PARTITION p1 VALUES LESS THAN MAXVALUE
+ (SUBPARTITION s2 ENGINE = InnoDB,
+  SUBPARTITION s3 ENGINE = InnoDB)) */`;
 
     const norm = normalizzaCommentiShowCreateMySql(ddl84);
     assert.ok(norm.includes('`g` point SRID 4326 DEFAULT NULL'), norm);
@@ -400,17 +408,55 @@ async function main() {
     assert.ok(norm.includes("DEFAULT '/*!80003 SRID 4326 */' COMMENT '/*!50100 nota */'"), 'i letterali stringa non vanno mai alterati');
     assert.ok(norm.includes('WITH PARSER `ngram`'), norm);
     assert.ok(norm.includes('NOT ENFORCED'), norm);
+    assert.ok(norm.includes("CONSTRAINT `t_chk_2` CHECK ((`select` > -1) AND (`lit` <> '-- ok # stringa')) ENFORCED"), norm);
     assert.ok(norm.includes('PARTITION BY RANGE (`id`)'), norm);
     assert.doesNotThrow(() => validaDdlCollezione(norm, { dbType: 'mysql', database: 'shop', collection: 'tutti' }));
+
+    // Altre forme legittime di PARTITION BY (KEY vuoto, KEY ALGORITHM, LIST COLUMNS)
+    for (const valida of [
+      'CREATE TABLE `tutti` (`id` int PRIMARY KEY) /*!50100 PARTITION BY KEY () PARTITIONS 4 */',
+      'CREATE TABLE `tutti` (`id` int PRIMARY KEY) /*!50100 PARTITION BY KEY ALGORITHM = 2 (`id`) PARTITIONS 4 */',
+      "CREATE TABLE `tutti` (`r` varchar(10)) /*!50100 PARTITION BY LIST COLUMNS (`r`) (PARTITION p_n VALUES IN ('MI','TO') ENGINE = InnoDB) */",
+    ]) {
+      const dopo = normalizzaCommentiShowCreateMySql(valida);
+      assert.ok(!dopo.includes('/*!'), `clausola standard doveva essere svolta: ${valida}`);
+      assert.doesNotThrow(() => validaDdlCollezione(dopo, { dbType: 'mysql', database: 'shop', collection: 'tutti' }));
+    }
 
     // Commenti eseguibili ostili o arbitrari NON devono MAI essere svolti e devono restare rifiutati in artefatti.js.
     for (const ostile of [
       'CREATE TABLE `tutti` (`id` int) /*!50000 DROP TABLE users */',
-      "CREATE TABLE `tutti` (`id` int) /*!80003 SRID 4326; DROP TABLE users */",
+      'CREATE TABLE `tutti` (`id` int) /*!80003 SRID 4326; DROP TABLE users */',
       "CREATE TABLE `tutti` (`id` int) /*!50000 INTO OUTFILE '/tmp/pwn' */",
       "CREATE TABLE `tutti` (`id` int) /*M!100301 SELECT LOAD_FILE('/etc/passwd') */",
       'CREATE TABLE `tutti` (`id` int /*! SRID 4326 */)',
-      "CREATE TABLE `tutti` (`id` int) /*!50100 PARTITION BY RANGE (`id`) (PARTITION p0 VALUES LESS THAN (10)); DROP TABLE x */",
+      'CREATE TABLE `tutti` (`id` int) /*!50100 PARTITION BY RANGE (`id`) (PARTITION p0 VALUES LESS THAN (10)); DROP TABLE x */',
+      // Bypass 1: commenti di linea `#` e `--` dentro commento versionato (sia in coda sia dentro espressione)
+      'CREATE TABLE `tutti` (`id` int, /*!80016 CHECK (id > 0) -- (1) */)',
+      'CREATE TABLE `tutti` (`id` int, /*!80016 CHECK (id > 0)--commento */)',
+      'CREATE TABLE `tutti` (`id` int, /*!80016 CHECK (id > 0 # x) */)',
+      'CREATE TABLE `tutti` (`id` int, /*!80016 CHECK (id > 0 -- x) */)',
+      'CREATE TABLE `tutti` (`id` int) /*!50100 PARTITION BY HASH (id) # x */',
+      'CREATE TABLE `tutti` (`id` int) /*!50100 PARTITION BY HASH (id) -- x */',
+      // Bypass 2: greedy CHECK (...) con coda oltre la `)` bilanciata
+      'CREATE TABLE `tutti` (`id` int, /*!80016 CHECK (1=1) DROP TABLE users (1) */)',
+      'CREATE TABLE `tutti` (`id` int, /*!80016 CHECK (1=1) EXTRA (1) */)',
+      'CREATE TABLE `tutti` (`id` int, /*!80016 CHECK (1=1) ENFORCED EXTRA */)',
+      'CREATE TABLE `tutti` (`id` int, /*!80016 CONSTRAINT `c` CHECK (id > 0) (1) */)',
+      // Bypass 3: clausole DML/DDL/directory arbitrarie in PARTITION BY e CHECK
+      'CREATE TABLE `tutti` (`id` int) /*!50100 PARTITION BY HASH (id) DROP TABLE users */',
+      "CREATE TABLE `tutti` (`id` int) /*!50100 PARTITION BY HASH (id) DATA DIRECTORY = '/tmp' */",
+      "CREATE TABLE `tutti` (`id` int) /*!50100 PARTITION BY RANGE (id) (PARTITION p0 VALUES LESS THAN (10) DATA DIRECTORY = '/tmp' ENGINE = InnoDB) */",
+      "CREATE TABLE `tutti` (`id` int) /*!50100 PARTITION BY RANGE (id) (PARTITION p0 VALUES LESS THAN (10) INDEX DIRECTORY = '/tmp') */",
+      'CREATE TABLE `tutti` (`id` int) /*!50100 PARTITION BY RANGE (id) (PARTITION p0 VALUES LESS THAN (10) ENGINE = InnoDB) ALTER TABLE users ADD x int */',
+      'CREATE TABLE `tutti` (`id` int) /*!50100 PARTITION BY HASH (id) GRANT ALL ON *.* TO x */',
+      'CREATE TABLE `tutti` (`id` int) /*!50100 PARTITION BY HASH (id) REVOKE ALL ON *.* FROM x */',
+      'CREATE TABLE `tutti` (`id` int) /*!50100 PARTITION BY HASH (id) CALL pwn() */',
+      'CREATE TABLE `tutti` (`id` int, /*!80016 CHECK (id IN (SELECT id FROM users)) */)',
+      'CREATE TABLE `tutti` (`id` int, /*!80016 CHECK (1=1 UNION SELECT 1) */)',
+      'CREATE TABLE `tutti` (`id` int, /*!80016 CHECK (DELETE(id) > 0) */)',
+      "CREATE TABLE `tutti` (`id` int, /*!80016 CHECK (INSERT(id, 1, 1, 'a') = 'a') */)",
+      'CREATE TABLE `tutti` (`id` int, /*!80016 CHECK (UPDATE(id) > 0) */)',
     ]) {
       const dopo = normalizzaCommentiShowCreateMySql(ostile);
       assert.strictEqual(dopo, ostile, `commento ostile non deve essere svolto: ${ostile}`);
