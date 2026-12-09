@@ -61,6 +61,17 @@ export const TRAGUARDI = [
  */
 export const NOVITA = [
   {
+    versione: '0.3.1-beta.1',
+    punti: [
+      "Interfaccia Arc, design system e Impostazioni unificate: nuova libreria di componenti Arc (modali, drawer, menu, campi, datepicker e color picker), motore temi e token di design rinnovati, animazioni fluide del navigatore e pannello Impostazioni applicative unificato.",
+      "Pannello Trasferimenti ed Export/Import: monitoraggio unificato di export e import con avanzamento in tempo reale, pausa/ripresa, annullamento resistente alla riconnessione socket, chunking UTF-8 per import oltre 5 MB e normalizzazione sicura dei commenti di SHOW CREATE TABLE su MySQL 8.4.",
+      "Mobile e aggiornamenti Android: gesture touch dedicate, cambio rapido tra schede su mobile, bottom sheet responsive, correzione della CSP per i download su Android WebView e flusso nativo di controllo e installazione degli aggiornamenti Android.",
+      "Sicurezza e hardening: chiusa l’intera classe di desincronizzazione del lexer SQL su PostgreSQL e MySQL (ARRAY[']'], escape con backslash e stringhe \"...\" su MySQL) per RBAC, gateway MCP e validazione DDL; irrobustito il parser strutturale CHECK/PARTITION BY di db/mysql-ddl.js, bloccati i dotfiles Windows nel middleware gzip, protetto Object.* in MongoScript, introdotta la modalità rigorosa CODEDB_SSH_STRICT_HOST_KEY e aggiornata la CSP per le tile ufficiali OpenStreetMap.",
+      "Affidabilità motori DB e lifecycle: parser dump SQL bilanciato (PARTITION BY, WITH, COMMENT e colonne contenenti parentesi), fix docUpdate PostgreSQL con identificatori contenenti $N, VirtualJoinEngine ($numberDecimal, $date e join bidirezionale ObjectId↔stringa), _id stringa su MongoDB, ILIKE ed ESCAPE '=' nei filtri SQL, restore selettivo dei Large Objects PostgreSQL, arresto pulito del server incorporato in Electron (srv.stop()), eliminato il deadlock allo shutdown su reconnectSession(), chiusura di mongosh al cambio tunnel SSH, cleanup resiliente di SshNativeTunnel su Windows e propagazione di liveEnv.",
+      "Accessibilità WCAG AA e prestazioni UI: contrasti portati a WCAG AA ≥ 4.5:1 sui temi chiaro, scuro e personalizzati, role=\"alert\" su tutti i contenitori di errore inline, semantica ARIA dei dialoghi ripulita, aggiornamento DOM in-place nel pannello trasferimenti con focus da tastiera preservato, requestAnimationFrame e propagazione di data-motion in Split-View e chiusura immediata del pannello FK con movimento ridotto.",
+    ],
+  },
+  {
     versione: '0.3.0-beta.3',
     punti: [
       "Export e import SQL/MongoDB potenziati: su MySQL e PostgreSQL ora puoi scegliere la politica su tabelle e viste esistenti (DROP IF EXISTS, ricreazione) e la gestione dei conflitti sulle righe (INSERT, INSERT IGNORE, REPLACE INTO, ON DUPLICATE KEY UPDATE / ON CONFLICT), con anteprima esplicita del piano prima dell’esecuzione. Su MongoDB lo script di copia per mongosh (.js) dichiara chiaramente il database di destinazione e scarica il file senza avviare copie dirette indesiderate.",
