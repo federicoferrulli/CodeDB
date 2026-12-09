@@ -127,18 +127,10 @@ function tokenize(src) {
         if (s[i] === '$' && s[i + 1] === '{') {
           parti.push(val);
           val = '';
-          i += 2;
-          let livello = 1;
-          let sub = '';
-          while (i < n && livello > 0) {
-            if (s[i] === '{') livello++;
-            else if (s[i] === '}') { livello--; if (!livello) break; }
-            if (s[i] === '\n') line++;
-            sub += s[i];
-            i++;
-          }
-          i++; // '}'
-          espressioni.push(sub);
+          const interp = leggiInterpolazioneTemplate(s, i + 2, line);
+          i = interp.next;
+          line = interp.line;
+          espressioni.push(interp.sub);
           continue;
         }
         if (s[i] === '\n') line++;
@@ -156,17 +148,24 @@ function tokenize(src) {
     if (c === '/' && regexAmmessa(toks)) {
       let pattern = '';
       let inClasse = false;
+      let chiusa = false;
       i++;
       while (i < n) {
         const ch = s[i];
-        if (ch === '\\') { pattern += ch + s[i + 1]; i += 2; continue; }
+        if (ch === '\\') {
+          if (i + 1 >= n || s[i + 1] === '\n') throw errore('Regex non chiusa', line);
+          pattern += ch + s[i + 1];
+          i += 2;
+          continue;
+        }
         if (ch === '[') inClasse = true;
         else if (ch === ']') inClasse = false;
-        else if (ch === '/' && !inClasse) { i++; break; }
+        else if (ch === '/' && !inClasse) { chiusa = true; i++; break; }
         if (ch === '\n') throw errore('Regex non chiusa', line);
         pattern += ch;
         i++;
       }
+      if (!chiusa) throw errore('Regex non chiusa', line);
       let flags = '';
       while (i < n && /[a-z]/i.test(s[i])) { flags += s[i]; i++; }
       toks.push({ t: 'regex', v: { pattern, flags }, line });
@@ -208,6 +207,148 @@ function tokenize(src) {
 
   toks.push({ t: 'eof', v: null, line });
   return toks;
+}
+
+/**
+ * Legge il corpo di un'interpolazione `${...}` rispettando stringhe (`'...'`,
+ * `"..."`), template literal annidati (`` `...` ``), commenti (`//`, `/* *\/`),
+ * espressioni regolari e graffe annidate, così una `}` dentro un letterale non
+ * tronca prematuramente l'espressione.
+ */
+function leggiInterpolazioneTemplate(s, start, startLine) {
+  const n = s.length;
+  let i = start;
+  let line = startLine;
+  let livello = 1;
+  let sub = '';
+  let ultimoNonSpazio = '';
+
+  while (i < n && livello > 0) {
+    const ch = s[i];
+    const next = s[i + 1];
+
+    // Commenti // e /* */
+    if (ch === '/' && next === '/') {
+      while (i < n && s[i] !== '\n') { sub += s[i]; i++; }
+      continue;
+    }
+    if (ch === '/' && next === '*') {
+      sub += '/*';
+      i += 2;
+      let chiuso = false;
+      while (i < n) {
+        if (s[i] === '*' && s[i + 1] === '/') { sub += '*/'; i += 2; chiuso = true; break; }
+        if (s[i] === '\n') line++;
+        sub += s[i];
+        i++;
+      }
+      if (!chiuso) throw errore('Commento non chiuso', line);
+      continue;
+    }
+
+    // Stringhe normali '...' e "..."
+    if (ch === "'" || ch === '"') {
+      const q = ch;
+      sub += q;
+      i++;
+      let chiusa = false;
+      while (i < n) {
+        if (s[i] === '\\') {
+          if (i + 1 >= n) throw errore('Stringa non chiusa', line);
+          if (s[i + 1] === '\n') line++;
+          sub += s[i] + s[i + 1];
+          i += 2;
+          continue;
+        }
+        if (s[i] === '\n') line++;
+        sub += s[i];
+        if (s[i] === q) { i++; chiusa = true; break; }
+        i++;
+      }
+      if (!chiusa) throw errore('Stringa non chiusa', line);
+      ultimoNonSpazio = q;
+      continue;
+    }
+
+    // Template literal annidato `...`
+    if (ch === '`') {
+      sub += '`';
+      i++;
+      let chiuso = false;
+      while (i < n) {
+        if (s[i] === '\\') {
+          if (i + 1 >= n) throw errore('Template literal non chiuso', line);
+          if (s[i + 1] === '\n') line++;
+          sub += s[i] + s[i + 1];
+          i += 2;
+          continue;
+        }
+        if (s[i] === '$' && s[i + 1] === '{') {
+          const annidata = leggiInterpolazioneTemplate(s, i + 2, line);
+          sub += '${' + annidata.sub + '}';
+          i = annidata.next;
+          line = annidata.line;
+          continue;
+        }
+        if (s[i] === '\n') line++;
+        sub += s[i];
+        if (s[i] === '`') { i++; chiuso = true; break; }
+        i++;
+      }
+      if (!chiuso) throw errore('Template literal non chiuso', line);
+      ultimoNonSpazio = '`';
+      continue;
+    }
+
+    // Regex letterale in posizione di valore (evita di confondere `/` con divisione)
+    if (ch === '/' && (!ultimoNonSpazio || '([{,:;=!?&|+-*%<>'.includes(ultimoNonSpazio))) {
+      sub += '/';
+      i++;
+      let inClasse = false;
+      let chiusa = false;
+      while (i < n) {
+        const rc = s[i];
+        if (rc === '\\') {
+          if (i + 1 >= n || s[i + 1] === '\n') throw errore('Regex non chiusa', line);
+          sub += rc + s[i + 1];
+          i += 2;
+          continue;
+        }
+        if (rc === '\n') throw errore('Regex non chiusa', line);
+        if (rc === '[') inClasse = true;
+        else if (rc === ']') inClasse = false;
+        else if (rc === '/' && !inClasse) { sub += '/'; i++; chiusa = true; break; }
+        sub += rc;
+        i++;
+      }
+      if (!chiusa) throw errore('Regex non chiusa', line);
+      ultimoNonSpazio = '/';
+      continue;
+    }
+
+    if (ch === '{') {
+      livello++;
+      sub += ch;
+      ultimoNonSpazio = ch;
+      i++;
+      continue;
+    }
+    if (ch === '}') {
+      livello--;
+      if (livello === 0) return { sub, next: i + 1, line };
+      sub += ch;
+      ultimoNonSpazio = ch;
+      i++;
+      continue;
+    }
+
+    if (ch === '\n') line++;
+    else if (!/\s/.test(ch)) ultimoNonSpazio = ch;
+    sub += ch;
+    i++;
+  }
+
+  throw errore('Interpolazione template non chiusa', line);
 }
 
 function regexAmmessa(toks) {
@@ -1200,13 +1341,22 @@ function costruisciGlobali(ctx) {
       PI: Math.PI, E: Math.E,
     }),
 
-    Object: oggetto('Object', {
-      keys: fn('keys', (o) => (o && typeof o === 'object' ? Object.keys(o) : [])),
-      values: fn('values', (o) => (o && typeof o === 'object' ? Object.values(o) : [])),
-      entries: fn('entries', (o) => (o && typeof o === 'object' ? Object.entries(o) : [])),
-      assign: fn('assign', (...a) => Object.fromEntries(a.filter(x => x && typeof x === 'object').flatMap(Object.entries))),
-      hasOwn: fn('hasOwn', (o, k) => !!(o != null && typeof o === 'object' && !NOMI_VIETATI.has(String(k)) && Object.prototype.hasOwnProperty.call(o, String(k)))),
-    }),
+    Object: (() => {
+      // Oggetti host (`db`, `Math`, `JSON`…) e funzioni interne portano chiavi
+      // di implementazione (`__nome`, `__get`, `invoca`): non vanno mai esposti
+      // né copiati tramite i metodi statici di `Object`.
+      const isInterno = (o) => !!(o && typeof o === 'object'
+        && (o[OGGETTO_HOST] || o[FUNZIONE_SCRIPT] || o[FUNZIONE_NATIVA]));
+      const voci = (o) => (o && typeof o === 'object' && !isInterno(o) ? Object.entries(o) : []);
+      return oggetto('Object', {
+        keys: fn('keys', (o) => voci(o).map(([k]) => k)),
+        values: fn('values', (o) => voci(o).map(([, v]) => v)),
+        entries: fn('entries', (o) => voci(o)),
+        assign: fn('assign', (...a) => Object.fromEntries(a.flatMap(voci))),
+        hasOwn: fn('hasOwn', (o, k) => !!(o != null && typeof o === 'object' && !isInterno(o)
+          && !NOMI_VIETATI.has(String(k)) && Object.prototype.hasOwnProperty.call(o, String(k)))),
+      });
+    })(),
 
     Array: oggetto('Array', {
       isArray: fn('isArray', (v) => Array.isArray(v)),

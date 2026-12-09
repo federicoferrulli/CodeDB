@@ -59,7 +59,6 @@ function scanClause(text, opzioni = {}) {
   const s = String(text);
   const dbms = String((opzioni && opzioni.dbms) || '').trim().toLowerCase();
   const isPg = dbms === 'postgresql' || dbms === 'postgres';
-  const isMysql = dbms === 'mysql';
   const words = [];
   let hasCall = false;
   let bad = null;
@@ -81,19 +80,20 @@ function scanClause(text, opzioni = {}) {
 
     // Stringhe: il contenuto è un valore, non codice.
     // Su PostgreSQL (standard_conforming_strings=on) `\` è un carattere
-    // ordinario tranne in `E'...'`; su MySQL `\` è escape; senza dialetto
-    // esplicito, `\'` o `\\` vengono rifiutati in modo fail-closed.
+    // ordinario tranne in `E'...'`; su MySQL il comportamento di `\` dipende
+    // da `NO_BACKSLASH_ESCAPES`, quindi su MySQL e senza dialetto esplicito
+    // `\'` e `\\` vengono rifiutati in modo fail-closed (restano ammessi gli
+    // apici standard raddoppiati `''`).
     if (c === "'") {
       const prev = s[i - 1];
       const prima = s[i - 2];
       const pgEscapeLiteral = isPg && (prev === 'E' || prev === 'e')
         && (prima === undefined || !/[A-Za-z0-9_$]/.test(prima));
-      const usaBackslash = isMysql || pgEscapeLiteral;
       let chiusa = false;
       i++;
       while (i < s.length) {
         if (s[i] === '\\') {
-          if (usaBackslash) { i += 2; continue; }
+          if (pgEscapeLiteral) { i += 2; continue; }
           if (!isPg && (s[i + 1] === "'" || s[i + 1] === '\\')) {
             bad = 'sequenze di escape con barra rovesciata nelle stringhe';
             break;
@@ -113,12 +113,20 @@ function scanClause(text, opzioni = {}) {
       if (!chiusa) { bad = 'stringa letterale non chiusa'; break; }
       continue;
     }
-    // Identificatori quotati: gestisce il raddoppio del delimitatore e pretende chiusura.
+    // Identificatori quotati (`"..."`, `` `...` ``) e stringhe `"..."` su MySQL:
+    // gestisce il raddoppio del delimitatore e pretende chiusura. Su MySQL
+    // (senza ANSI_QUOTES) `"..."` è una stringa letterale con escape `\"`,
+    // quindi su MySQL e senza dialetto esplicito rifiutiamo `\"` e `\\`
+    // dentro `"..."` in modo fail-closed (indipendente da sql_mode).
     if (c === '"' || c === '`') {
       const q = c;
       let chiuso = false;
       i++;
       while (i < s.length) {
+        if (q === '"' && !isPg && s[i] === '\\' && (s[i + 1] === '"' || s[i + 1] === '\\')) {
+          bad = 'sequenze di escape con barra rovesciata tra doppi apici';
+          break;
+        }
         if (s[i] === q) {
           if (s[i + 1] === q) { i += 2; continue; }
           i++;
@@ -127,6 +135,7 @@ function scanClause(text, opzioni = {}) {
         }
         i++;
       }
+      if (bad) break;
       if (!chiuso) { bad = 'identificatore quotato non chiuso'; break; }
       continue;
     }

@@ -191,7 +191,7 @@ function createModule({ config }) {
     if (!mime) return next();
     let decoded;
     try { decoded = decodeURIComponent(rawPath); } catch { return next(); }
-    if (decoded.split('/').some((seg) => seg.startsWith('.'))) return next();
+    if (decoded.includes('\0') || decoded.split(/[/\\]/).some((seg) => seg.startsWith('.'))) return next();
     const full = path.resolve(publicDir, '.' + decoded);
     if (!full.startsWith(publicDir + path.sep) && full !== publicDir) return next();
     fs.stat(full, (err, stat) => {

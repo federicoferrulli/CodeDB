@@ -37,12 +37,11 @@
  * davvero, perché `collectionAggregate` usa il simple query protocol, e finisce
  * nell'audit come lettura.
  *
- * Il predefinito è quindi ANSI (barra rovesciata ordinaria), che è la direzione
- * CONSERVATIVA per entrambi i dialetti: al massimo si divide PIÙ del dovuto, e
- * dividere di più fa classificare come SCRITTURA, cioè chiedere la capability
- * più alta invece della più bassa. Chi divide uno script per ESEGUIRLO — dove
- * dividere male romperebbe le istruzioni — passa il dialetto vero con
- * `{ backslashEscape: true }`.
+ * Il predefinito è quindi ANSI (barra rovesciata ordinaria) per evitare falsi
+ * accorpamenti di istruzioni su PostgreSQL; i classificatori di sicurezza
+ * (`auth/capabilities.js`) valutano invece entrambi i dialetti (ANSI/PostgreSQL
+ * e MySQL con escape `\'`/`\"`) in unione conservativa fail-closed. Chi divide
+ * uno script per ESEGUIRLO passa il dialetto vero con `{ dbms, backslashEscape }`.
  * ------------------------------------------------------------------------- */
 
 /** Indice subito dopo un literal fra apici singoli aperto in `apertura`. */
@@ -109,7 +108,8 @@ function stripSqlNoise(sql, { keepIdentifiers = false, backslashEscape = false, 
     // Dollar-quoting PostgreSQL: $$ … $$ oppure $tag$ … $tag$ (corpi di
     // funzione, testi lunghi). Senza gestirlo, il contenuto verrebbe letto come
     // codice e qualunque parola dentro un corpo di funzione falserebbe l'analisi.
-    if (c === '$') {
+    // Su MySQL `$` è invece parte di un normale identificatore, mai dollar-quoting.
+    if (c === '$' && dbms !== 'mysql') {
       const m = /^\$([A-Za-z_][A-Za-z0-9_]*)?\$/.exec(s.slice(i));
       if (m) {
         const tag = m[0];
@@ -126,11 +126,20 @@ function stripSqlNoise(sql, { keepIdentifiers = false, backslashEscape = false, 
       continue;
     }
 
-    if (c === '"' || c === '`' || c === '[') {
-      const close = c === '[' ? ']' : c;
+    // Identificatori quotati (`"..."`, `` `...` ``) e stringhe MySQL `"..."`.
+    // `[...]` NON è un delimitatore di identificatore in PostgreSQL/MySQL: su
+    // PostgreSQL apre array o subscript (es. `ARRAY[']']`) e trattarlo come
+    // identificatore desincronizzerebbe il lexer sulle virgolette interne.
+    if (c === '"' || c === '`') {
+      const close = c;
       let inner = '';
       i++;
       while (i < s.length) {
+        if (c === '"' && backslashEscape && s[i] === '\\') {
+          if (i + 1 < s.length) inner += s[i + 1];
+          i += 2;
+          continue;
+        }
         if (s[i] === close) { if (s[i + 1] === close) { inner += close; i += 2; continue; } i++; break; }
         inner += s[i];
         i++;
@@ -247,8 +256,10 @@ function splitStatementsDetailed(sql, { backslashEscape = false, dbms = '', solo
       continue;
     }
 
-    if (c === '"' || c === '`' || c === '[') {
-      const close = c === '[' ? ']' : c;
+    // Identificatori quotati (`"..."`, `` `...` ``) e stringhe MySQL `"..."`.
+    // `[...]` non è un delimitatore di identificatore su PostgreSQL/MySQL.
+    if (c === '"' || c === '`') {
+      const close = c;
       i++;
       while (i < s.length) {
         if (c === '"' && backslashEscape && s[i] === '\\') { i += 2; continue; }

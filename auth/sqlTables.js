@@ -26,8 +26,10 @@ const CORPO_ID = /[A-Za-z0-9_$À-ÿ]/;
 
 function leggiParteId(s, i) {
   const c = s[i];
-  if (c === '"' || c === '`' || c === '[') {
-    const close = c === '[' ? ']' : c;
+  // Solo `"` e `` ` `` quotano identificatori su PostgreSQL/MySQL: `[...]` è
+  // sintassi array/subscript (es. `ARRAY[']']`) e non va mai consumato come id.
+  if (c === '"' || c === '`') {
+    const close = c;
     let inner = '';
     i++;
     while (i < s.length) {
@@ -54,7 +56,7 @@ function leggiParteId(s, i) {
  * ogni identificatore quotato come segmento atomico (anche con `-`, spazi o
  * cifre iniziali) e segnalando commenti eseguibili MySQL/MariaDB.
  */
-function tokenizza(sql) {
+function tokenizza(sql, { dbms = '', backslashEscape = false } = {}) {
   const s = String(sql == null ? '' : sql);
   const out = [];
   let executableComment = false;
@@ -67,11 +69,11 @@ function tokenizza(sql) {
     if (/\s/.test(c)) { i++; continue; }
 
     // Commenti
-    if (c === '-' && next === '-') {
+    if (c === '-' && next === '-' && (dbms !== 'mysql' || !s[i + 2] || /\s/.test(s[i + 2]))) {
       while (i < s.length && s[i] !== '\n') i++;
       continue;
     }
-    if (c === '#' && next !== '>' && next !== '-') {
+    if (c === '#' && dbms !== 'postgresql' && next !== '>' && next !== '-') {
       while (i < s.length && s[i] !== '\n') i++;
       continue;
     }
@@ -82,15 +84,15 @@ function tokenizza(sql) {
       i += 2;
       let depth = 1;
       while (i < s.length && depth > 0) {
-        if (s[i] === '/' && s[i + 1] === '*') { depth++; i += 2; }
+        if (dbms === 'postgresql' && s[i] === '/' && s[i + 1] === '*') { depth++; i += 2; }
         else if (s[i] === '*' && s[i + 1] === '/') { depth--; i += 2; }
         else i++;
       }
       continue;
     }
 
-    // Dollar-quoting PostgreSQL: $$ … $$ o $tag$ … $tag$
-    if (c === '$') {
+    // Dollar-quoting PostgreSQL: $$ … $$ o $tag$ … $tag$ (mai su MySQL)
+    if (c === '$' && dbms !== 'mysql') {
       const m = /^\$([A-Za-z_][A-Za-z0-9_]*)?\$/.exec(s.slice(i));
       if (m) {
         const tag = m[0];
@@ -106,10 +108,24 @@ function tokenizza(sql) {
       const prev = s[i - 1];
       const prima = s[i - 2];
       const pgEscape = (prev === 'E' || prev === 'e') && (prima === undefined || !/[A-Za-z0-9_$]/.test(prima));
+      const usaEscape = backslashEscape || pgEscape;
       i++;
       while (i < s.length) {
-        if (pgEscape && s[i] === '\\') { i += 2; continue; }
+        if (usaEscape && s[i] === '\\') { i += 2; continue; }
         if (s[i] === "'") { if (s[i + 1] === "'") { i += 2; continue; } i++; break; }
+        i++;
+      }
+      out.push({ tipo: 'altro' });
+      continue;
+    }
+
+    // Su MySQL (senza ANSI_QUOTES) `"..."` è una stringa letterale con escape `\"`:
+    // consumarla con le regole di escape evita che `"\""` nasconda tabelle successive.
+    if (c === '"' && backslashEscape) {
+      i++;
+      while (i < s.length) {
+        if (s[i] === '\\') { i += 2; continue; }
+        if (s[i] === '"') { if (s[i + 1] === '"') { i += 2; continue; } i++; break; }
         i++;
       }
       out.push({ tipo: 'altro' });
@@ -192,8 +208,8 @@ function trovaChiusura(tok, startIdx) {
  * delle CTE (per profondità di parentesi e ordine di dichiarazione).
  * @returns {{ tabelle: Array<{nome: string, db: string|null, tabella: string}>, nonAnalizzabile: string|null }}
  */
-function tabelleCitate(sql) {
-  const { tokens: tok, executableComment } = tokenizza(sql);
+function tabelleCitateConProfilo(sql, profile) {
+  const { tokens: tok, executableComment } = tokenizza(sql, profile);
   const tabelle = [];
   let nonAnalizzabile = executableComment ? 'commenti SQL eseguibili' : null;
   let statementConUsingDati = false;
@@ -439,6 +455,44 @@ function tabelleCitate(sql) {
     }
   }
 
+  return { tabelle, nonAnalizzabile };
+}
+
+const PROFILI_TABELLE = Object.freeze([
+  Object.freeze({ dbms: 'postgresql', backslashEscape: false }),
+  Object.freeze({ dbms: 'mysql', backslashEscape: true }),
+]);
+
+/**
+ * Estrae le tabelle citate in modo conservativo (fail-closed) valutando sia il
+ * dialetto ANSI/PostgreSQL sia il dialetto MySQL con escape `\'`/`\"`, così
+ * nessuna differenza lessicale può occultare una tabella fuori scope.
+ */
+function tabelleCitate(sql, opzioni = {}) {
+  const dbms = String((opzioni && opzioni.dbms) || '').trim().toLowerCase();
+  const profili = dbms === 'mysql'
+    ? [PROFILI_TABELLE[1]]
+    : (dbms === 'postgresql' || dbms === 'postgres')
+      ? [PROFILI_TABELLE[0]]
+      : PROFILI_TABELLE;
+  if (profili.length === 1) return tabelleCitateConProfilo(sql, profili[0]);
+
+  const risultati = profili.map((p) => tabelleCitateConProfilo(sql, p));
+  // Se tutti i profili estraggono gli stessi riferimenti in sequenza, conserva
+  // l'elenco così com'è (incluse eventuali citazioni ripetute legittime).
+  const tabelle = [...risultati[0].tabelle];
+  const viste = new Set(tabelle.map((r) => `${r.db || ''}\0${r.tabella}`));
+  let nonAnalizzabile = risultati[0].nonAnalizzabile;
+  for (let k = 1; k < risultati.length; k++) {
+    nonAnalizzabile = nonAnalizzabile || risultati[k].nonAnalizzabile;
+    for (const rif of risultati[k].tabelle) {
+      const key = `${rif.db || ''}\0${rif.tabella}`;
+      if (!viste.has(key)) {
+        viste.add(key);
+        tabelle.push(rif);
+      }
+    }
+  }
   return { tabelle, nonAnalizzabile };
 }
 

@@ -80,9 +80,48 @@ const SQL_EXECUTABLE_COMMENT = /\/\*(?:!\d*|M!)\s*/i;
 const SQL_FILE_IO = /\bINTO\s+(OUT|DUMP)FILE\b|\bLOAD\s+(?:DATA|XML)\b|\bLOAD_FILE\s*\(/i;
 const POSTGRES_FILE_FUNCTIONS = /\b(?:PG_READ_FILE|PG_READ_BINARY_FILE|PG_LS_DIR|PG_LS_LOGDIR|PG_LS_WALDIR|PG_LS_ARCHIVE_STATUSDIR|PG_LS_TMPDIR|PG_STAT_FILE|LO_IMPORT|LO_EXPORT|PG_FILE_WRITE|PG_FILE_RENAME|PG_FILE_UNLINK|PG_LOGDIR_LS)\s*\(/i;
 
-/** L'istruzione tocca il filesystem dell'host del DBMS? (testo già grezzo) */
-function isFileIoSql(code) {
-  const statements = splitStatements(String(code || ''), { keepIdentifiers: true });
+// Profili di dialetto valutati in unione conservativa (fail-closed) quando il
+// classificatore SQL non riceve un DBMS esplicito: chiude i desync lessicali
+// fra PostgreSQL/ANSI e MySQL (escape `\'`/`\"`, `#` XOR vs commento, `--`
+// senza spazio, commenti a blocco annidati, dollar-quoting `$$`).
+const SQL_DIALECT_PROFILES = Object.freeze([
+  Object.freeze({ dbms: 'postgresql', backslashEscape: false }),
+  Object.freeze({ dbms: 'mysql', backslashEscape: true }),
+]);
+
+function sqlDialectProfiles(options) {
+  const dbms = String((options && options.dbms) || '').trim().toLowerCase();
+  if (dbms === 'mysql') return [SQL_DIALECT_PROFILES[1]];
+  if (dbms === 'postgresql' || dbms === 'postgres') return [SQL_DIALECT_PROFILES[0]];
+  return SQL_DIALECT_PROFILES;
+}
+
+function hasTopLevelWhere(statement) {
+  const text = String(statement || '');
+  let depth = 0;
+  let found = false;
+  for (let i = 0; i < text.length;) {
+    const ch = text[i];
+    if (ch === '(') { depth++; i++; continue; }
+    if (ch === ')') {
+      if (depth === 0) return false;
+      depth--;
+      i++;
+      continue;
+    }
+    if (/[A-Za-z_]/.test(ch)) {
+      let j = i + 1;
+      while (j < text.length && /[A-Za-z0-9_$]/.test(text[j])) j++;
+      if (depth === 0 && text.slice(i, j).toLowerCase() === 'where') found = true;
+      i = j;
+      continue;
+    }
+    i++;
+  }
+  return found && depth === 0;
+}
+
+function matchesFileIoStatements(statements) {
   return statements.some((statement) =>
     SQL_FILE_IO.test(statement)
     || POSTGRES_FILE_FUNCTIONS.test(statement)
@@ -90,15 +129,14 @@ function isFileIoSql(code) {
     || /(?:^|\b(?:BEGIN|THEN|ELSE|LOOP)\b)\s*COPY\s+(?!FROM\b|TO\b)/i.test(statement));
 }
 
-function analyzeSql(code) {
-  const raw = String(code || '').trim();
-  const statements = splitStatements(raw);
-  const executableComment = SQL_EXECUTABLE_COMMENT.test(raw);
-  const fileIo = isFileIoSql(raw);
-  // Più istruzioni nello stesso testo: nessuna lettura legittima della UI ne ha
-  // bisogno, e il costo di sbagliarsi (una DROP eseguita come "lettura") è
-  // enormemente superiore a quello di chiedere la capability di scrittura.
-  const found = new Set();
+/** L'istruzione tocca il filesystem dell'host del DBMS? (testo già grezzo) */
+function isFileIoSql(code, options) {
+  const raw = String(code || '');
+  return sqlDialectProfiles(options).some((profile) =>
+    matchesFileIoStatements(splitStatements(raw, { ...profile, keepIdentifiers: true })));
+}
+
+function classifySqlStatements(statements, found) {
   for (const statement of statements) {
     // SQL Raw può sempre restituire o derivare dati, anche quando la keyword
     // iniziale è mutativa (UPDATE/DELETE ... RETURNING) o DDL
@@ -111,6 +149,46 @@ function analyzeSql(code) {
     if (![SQL_READ_START, SQL_WRITE_KEYWORDS, SQL_DELETE_KEYWORDS, SQL_DDL_START]
       .some((re) => re.test(statement))) found.add('ddl');
   }
+}
+
+function selectConservativeStatements(perProfile) {
+  const multi = perProfile.find((stmts) => stmts.length > 1);
+  if (multi) return multi;
+  const first = perProfile[0] || [];
+  if (perProfile.length < 2) return first;
+  // Se i dialetti divergono su un singolo statement (es. escape `\'` che nasconde
+  // la clausola WHERE su MySQL), scegliamo la vista più restrittiva così anche
+  // le guardie a valle (es. controllo WHERE di MCP) falliscono in sicurezza.
+  for (let idx = 1; idx < perProfile.length; idx++) {
+    const candidate = perProfile[idx];
+    if (!candidate.length) continue;
+    if (!first.length) return candidate;
+    if (candidate[0] !== first[0]) {
+      const a = first[0];
+      const b = candidate[0];
+      if (!SQL_READ_START.test(b) && SQL_READ_START.test(a)) return candidate;
+      if (/^\s*(?:update|delete)\b/i.test(b) && !hasTopLevelWhere(b) && hasTopLevelWhere(a)) {
+        return candidate;
+      }
+    }
+  }
+  return first;
+}
+
+function analyzeSql(code, options) {
+  const raw = String(code || '').trim();
+  const profiles = sqlDialectProfiles(options);
+  const perProfile = profiles.map((profile) => splitStatements(raw, profile));
+  const statements = selectConservativeStatements(perProfile);
+  const executableComment = SQL_EXECUTABLE_COMMENT.test(raw);
+  const fileIo = isFileIoSql(raw, options);
+  // Più istruzioni nello stesso testo: nessuna lettura legittima della UI ne ha
+  // bisogno, e il costo di sbagliarsi (una DROP eseguita come "lettura") è
+  // enormemente superiore a quello di chiedere la capability di scrittura.
+  const found = new Set();
+  for (const profileStatements of perProfile) {
+    classifySqlStatements(profileStatements, found);
+  }
   if (executableComment) {
     // Non tentare di reinterpretare una seconda grammatica dentro il commento:
     // classificazione massimamente conservativa e rifiuto esplicito nel Proxy.
@@ -120,7 +198,7 @@ function analyzeSql(code) {
   }
   if (fileIo) found.add('write');
   if (!found.size) found.add('read');
-  const multipleStatements = statements.length > 1;
+  const multipleStatements = perProfile.some((profileStatements) => profileStatements.length > 1);
   if (multipleStatements) found.add('ddl');
   const capabilities = ['read', 'write', 'delete', 'ddl'].filter((cap) => found.has(cap));
   const capability = SQL_CAPABILITY_PRIORITY.find((cap) => found.has(cap)) || 'ddl';
