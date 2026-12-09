@@ -1641,6 +1641,13 @@ console.log('--- Test Unitari CodeDB ---');
   await require('./unit-audit-p0');
   await require('./unit-audit-p1-p2');
 
+  // Test 29-ter: regressioni complete dall'audit della piattaforma
+  // (sicurezza/lexer, funzionalità DB/UI, lifecycle/concorrenza, design/WCAG/a11y).
+  await require('./unit-audit-security');
+  await require('./unit-audit-functional');
+  await require('./unit-audit-lifecycle');
+  await require('./unit-audit-design');
+
   // Test 29: Barriere all'avvio quando l'istanza esce dal loopback — proxy
   // HTTPS e autenticazione sono due dichiarazioni distinte (CDB-A06).
   // Avvia processi veri: la decisione sta nel percorso di avvio, non in una

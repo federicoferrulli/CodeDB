@@ -55,7 +55,7 @@ function leggiDump(sql, dbType) {
   return lettore.fine();
 }
 
-(async () => {
+async function main() {
   console.log('--- Test Audit Funzionalità (#7, #8, #13, #14, #15, #16, #29, #30) ---');
 
   /* ==================== #7 db/importSql.js ==================== */
@@ -570,7 +570,16 @@ function leggiDump(sql, dbType) {
 
   if (falliti) {
     console.error(`\n${falliti} verifiche fallite.`);
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
   console.log('\n--- Tutti i test Audit Funzionalità superati! ---');
-})();
+}
+
+module.exports = main();
+if (require.main === module) {
+  module.exports.catch((err) => {
+    console.error(err);
+    process.exitCode = 1;
+  });
+}

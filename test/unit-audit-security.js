@@ -70,7 +70,7 @@ function richiestaHttp(port, rawPath, headers = {}) {
   });
 }
 
-(async () => {
+async function main() {
   console.log('--- Test unitari regressioni sicurezza (Audit CodeDB) ---');
 
   const sqlSplitUrl = pathToFileURL(path.join(__dirname, '..', 'public', 'js', 'sql-split.js')).href;
@@ -377,7 +377,15 @@ function richiestaHttp(port, rawPath, headers = {}) {
   if (falliti) {
     console.error(`\n${falliti} test falliti.`);
     process.exitCode = 1;
-  } else {
-    console.log('\nTutti i test di regressione sicurezza superati!');
+    return;
   }
-})();
+  console.log('\nTutti i test di regressione sicurezza superati!');
+}
+
+module.exports = main();
+if (require.main === module) {
+  module.exports.catch((err) => {
+    console.error(err);
+    process.exitCode = 1;
+  });
+}

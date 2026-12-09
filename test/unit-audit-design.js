@@ -328,9 +328,8 @@ function createMiniDom() {
   return { doc, MiniElement };
 }
 
-console.log('--- Test Unitari Audit Design, Temi, WCAG e Accessibilità ---');
-
-(async () => {
+async function main() {
+  console.log('--- Test Unitari Audit Design, Temi, WCAG e Accessibilità ---');
   const tokensCss = read('public/css/tokens.css');
   const baseCss = read('public/css/base.css');
   const styleCss = read('public/css/style.css');
@@ -475,6 +474,17 @@ console.log('--- Test Unitari Audit Design, Temi, WCAG e Accessibilità ---');
     cancelAnimationFrame: () => {},
     location: { origin: 'http://localhost:3030', href: 'http://localhost:3030/', search: '', pathname: '/' },
   };
+  const globalKeys = [
+    'window', 'self', 'io', 'document', 'HTMLElement', 'Element', 'Node',
+    'HTMLInputElement', 'HTMLSelectElement', 'HTMLTextAreaElement',
+    'HTMLButtonElement', 'HTMLFormElement', 'SVGElement', 'DocumentFragment',
+    'MutationObserver', 'ResizeObserver', 'localStorage', 'sessionStorage',
+  ];
+  const prevGlobals = new Map(globalKeys.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
+  let hooksHandle = null;
+  let hooksActive = true;
+  let resetSocket = null;
+  try {
   globalThis.window = mockWindow;
   globalThis.self = mockWindow;
   globalThis.io = mockWindow.io;
@@ -519,18 +529,22 @@ console.log('--- Test Unitari Audit Design, Temi, WCAG e Accessibilità ---');
       ? expMatch[1].split(',').map((s) => s.trim().split(/\s+as\s+/).pop()).filter(Boolean)
       : [];
     const arcStubSource = `${expNames.map((n) => `export const ${n} = () => {};`).join('\n')}\nexport default {};`;
-    mod.registerHooks({
+    hooksHandle = mod.registerHooks({
       load(url, context, nextLoad) {
-        if (url.endsWith('/public/arc/ui.js')) {
+        if (hooksActive && url.endsWith('/public/arc/ui.js')) {
           return { format: 'module', shortCircuit: true, source: arcStubSource };
         }
-        if (url.endsWith('/public/js/dbtree.js')) {
+        if (hooksActive && url.endsWith('/public/js/dbtree.js')) {
           return { format: 'module', shortCircuit: true, source: 'export const refreshDbTree = () => {};' };
         }
         return nextLoad(url, context);
       },
     });
   }
+
+  const socketMod = await import('../public/js/socket.js');
+  socketMod.impostaSocket(mockWindow.io());
+  resetSocket = () => socketMod.impostaSocket(null);
 
   const TR = await import('../public/js/transfers.js');
   doc.body.appendChild(tray);
@@ -603,6 +617,15 @@ console.log('--- Test Unitari Audit Design, Temi, WCAG e Accessibilità ---');
   assert.strictEqual(toggleBtn.getAttribute('aria-expanded'), 'true');
   assert.strictEqual(toggleBtn.querySelector('svg')?.getAttribute('data-lucide'), 'chevron-down',
     'riespandendo, l\'icona Lucide deve tornare chevron-down');
+  } finally {
+    hooksActive = false;
+    hooksHandle?.deregister?.();
+    resetSocket?.();
+    for (const [k, desc] of prevGlobals) {
+      if (desc) Object.defineProperty(globalThis, k, desc);
+      else delete globalThis[k];
+    }
+  }
   console.log('  OK   #11: transfers.js aggiorna in-place preservando il focus, toggle Lucide funzionante, aria-label e touch target');
 
   /* ------------------ #23: Derivazione temi personalizzati ----------------- */
@@ -724,8 +747,13 @@ console.log('--- Test Unitari Audit Design, Temi, WCAG e Accessibilità ---');
   console.log('  OK   #32: base.css 0.001ms, contrasti sintassi >= 4.5:1 e colori cablati residui rimossi');
 
   console.log('--- Test Audit Design superati ---');
-})().catch((err) => {
-  console.error('FALLITO:', err && err.message);
-  console.error(err);
-  process.exitCode = 1;
-});
+}
+
+module.exports = main();
+if (require.main === module) {
+  module.exports.catch((err) => {
+    console.error('FALLITO:', err && err.message);
+    console.error(err);
+    process.exitCode = 1;
+  });
+}

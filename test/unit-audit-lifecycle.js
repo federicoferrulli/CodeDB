@@ -708,6 +708,8 @@ async function testGraph3dCloseOtherTab() {
 
     const { impostaSocket } = await import(pathToFileURL(path.join(__dirname, '../public/js/socket.js')).href);
     impostaSocket({ on() {}, off() {}, emit(_ev, _p, cb) { cb?.({ ok: true }); }, connected: true });
+    let hooksHandle = null;
+    try {
 
     // `public/arc/ui.js` è il bundle React dell'intera pagina e monta subito il DOM
     // al caricamento: lo sostituiamo con uno stub minimo così `graph3d.js` reale gira in Node.
@@ -715,7 +717,7 @@ async function testGraph3dCloseOtherTab() {
     const arcUiUrl = pathToFileURL(path.join(__dirname, '../public/arc/ui.js')).href;
     const mainJsUrl = pathToFileURL(path.join(__dirname, '../public/js/main.js')).href;
     if (typeof Module.registerHooks === 'function') {
-      Module.registerHooks({
+      hooksHandle = Module.registerHooks({
         load(url, context, nextLoad) {
           if (hookAttivo && url === arcUiUrl) {
             return {
@@ -776,6 +778,10 @@ async function testGraph3dCloseOtherTab() {
     // Chiudere il tab proprietario A DEVE distruggere il grafo WebGL.
     await tabsMod.closeTab(tabA.id);
     assert.strictEqual(destructorCalls, 1, 'chiudere il tab proprietario deve distruggere il Grafo 3D');
+    } finally {
+      hooksHandle?.deregister?.();
+      impostaSocket(null);
+    }
   });
 }
 
@@ -947,6 +953,7 @@ async function testPaneRuntimeOptimizationAndMotion() {
 
     const { impostaSocket } = await import(pathToFileURL(path.join(__dirname, '../public/js/socket.js')).href);
     impostaSocket({ on() {}, off() {}, emit(_ev, _p, cb) { cb?.({ ok: true }); }, connected: true });
+    try {
 
     const tabsMod = await import(pathToFileURL(path.join(__dirname, '../public/js/tabs.js')).href);
     const { creaRuntimePane } = await import(pathToFileURL(path.join(__dirname, '../public/js/pane-runtime.js')).href);
@@ -1039,6 +1046,9 @@ async function testPaneRuntimeOptimizationAndMotion() {
     assert.ok(resizeObservers.every((ro) => ro.disconnected), 'dispose() deve disconnettere ResizeObserver');
 
     await tabsMod.closeTab(tab.id);
+    } finally {
+      impostaSocket(null);
+    }
   });
 }
 
@@ -1058,22 +1068,25 @@ async function testCleanupMetadataAndEsmStrict() {
   }
 }
 
-(async () => {
+async function main() {
   console.log('--- Test Unitari Audit Fase 2 (Lifecycle, Concorrenza & Best Practice) ---');
-  try {
-    await prova('#4  electron-main.js arresta il server incorporato su before-quit', testElectronStopOnQuit);
-    await prova('#5  beginShutdown() interrompe reconnectSession() senza bloccare socket.drain()', testShutdownAbortsReconnect);
-    await prova('#6  server/processo.js avvia sempre gracefulShutdown su uncaughtException', testProcessoUncaughtAlwaysShutdowns);
-    await prova('#17 db/SshNativeTunnel.js gestisce EBUSY/EPERM e chiude senza unhandledRejection', testSshNativeTunnelCleanup);
-    await prova('#18 liveEnv propagato a db/errors.js, server/errori.js, server/query.js e createServer', testLiveEnvErrorsAndQueryLimits);
-    await prova('#19 server/eventi-backup.js conserva backups dopo Socket Recovery', testBackupCancelAfterSocketRecovery);
-    await prova('#20 server/connessioni.js chiude e azzera sess.mongosh in reconnectSession()', testReconnectClosesMongosh);
-    await prova('#21 public/js/graph3d.js allaChiusura(tabId) rispetta il tab proprietario', testGraph3dCloseOtherTab);
-    await prova('#22 public/js/pane-runtime.js rAF, read-before-write, observer mirati e data-motion', testPaneRuntimeOptimizationAndMotion);
-    await prova('#31 pulizia package.json e direttive ESM morte', testCleanupMetadataAndEsmStrict);
-    console.log('\nTutti i test unitari Audit Lifecycle superati!');
-  } catch (err) {
+  await prova('#4  electron-main.js arresta il server incorporato su before-quit', testElectronStopOnQuit);
+  await prova('#5  beginShutdown() interrompe reconnectSession() senza bloccare socket.drain()', testShutdownAbortsReconnect);
+  await prova('#6  server/processo.js avvia sempre gracefulShutdown su uncaughtException', testProcessoUncaughtAlwaysShutdowns);
+  await prova('#17 db/SshNativeTunnel.js gestisce EBUSY/EPERM e chiude senza unhandledRejection', testSshNativeTunnelCleanup);
+  await prova('#18 liveEnv propagato a db/errors.js, server/errori.js, server/query.js e createServer', testLiveEnvErrorsAndQueryLimits);
+  await prova('#19 server/eventi-backup.js conserva backups dopo Socket Recovery', testBackupCancelAfterSocketRecovery);
+  await prova('#20 server/connessioni.js chiude e azzera sess.mongosh in reconnectSession()', testReconnectClosesMongosh);
+  await prova('#21 public/js/graph3d.js allaChiusura(tabId) rispetta il tab proprietario', testGraph3dCloseOtherTab);
+  await prova('#22 public/js/pane-runtime.js rAF, read-before-write, observer mirati e data-motion', testPaneRuntimeOptimizationAndMotion);
+  await prova('#31 pulizia package.json e direttive ESM morte', testCleanupMetadataAndEsmStrict);
+  console.log('\nTutti i test unitari Audit Lifecycle superati!');
+}
+
+module.exports = main();
+if (require.main === module) {
+  module.exports.catch((err) => {
     console.error('FAIL:', err);
     process.exitCode = 1;
-  }
-})();
+  });
+}
