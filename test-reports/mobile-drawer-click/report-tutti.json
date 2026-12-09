@@ -1001,29 +1001,29 @@
     },
     {
       "panel": "320-database",
-      "label": "Espandi pannello",
+      "label": "Riduci pannello",
       "points": [
         {
           "x": 160,
-          "y": 245.10839080810547,
+          "y": 67.40625,
           "ok": true,
           "blocker": "SPAN#.yr"
         },
         {
           "x": 140.8,
-          "y": 245.10839080810547,
+          "y": 67.40625,
           "ok": true,
           "blocker": "BUTTON#.M"
         },
         {
           "x": 179.2,
-          "y": 245.10839080810547,
+          "y": 67.40625,
           "ok": true,
           "blocker": "BUTTON#.M"
         }
       ],
       "width": 64,
-      "height": 44.00001525878906,
+      "height": 44,
       "clicked": true
     },
     {
@@ -1032,19 +1032,19 @@
       "points": [
         {
           "x": 285,
-          "y": 289.1083984375,
+          "y": 111.40625,
           "ok": true,
           "blocker": "path#.[object SVGAnimatedString]"
         },
         {
           "x": 271.8,
-          "y": 289.1083984375,
+          "y": 111.40625,
           "ok": true,
           "blocker": "BUTTON#.I"
         },
         {
           "x": 298.2,
-          "y": 289.1083984375,
+          "y": 111.40625,
           "ok": true,
           "blocker": "BUTTON#.I"
         }
@@ -1059,19 +1059,19 @@
       "points": [
         {
           "x": 289,
-          "y": 350.1083984375,
+          "y": 172.40625,
           "ok": true,
           "blocker": "path#.[object SVGAnimatedString]"
         },
         {
           "x": 275.8,
-          "y": 350.1083984375,
+          "y": 172.40625,
           "ok": true,
           "blocker": "BUTTON#new-db-btn.j R Er"
         },
         {
           "x": 302.2,
-          "y": 350.1083984375,
+          "y": 172.40625,
           "ok": true,
           "blocker": "BUTTON#new-db-btn.j R Er"
         }
@@ -1086,19 +1086,19 @@
       "points": [
         {
           "x": 134,
-          "y": 350.1083984375,
+          "y": 172.40625,
           "ok": true,
           "blocker": "INPUT#db-search.c"
         },
         {
           "x": 59,
-          "y": 350.1083984375,
+          "y": 172.40625,
           "ok": true,
           "blocker": "INPUT#db-search.c"
         },
         {
           "x": 209,
-          "y": 350.1083984375,
+          "y": 172.40625,
           "ok": true,
           "blocker": "INPUT#db-search.c"
         }
@@ -2108,29 +2108,29 @@
     },
     {
       "panel": "320-schede",
-      "label": "Espandi pannello",
+      "label": "Riduci pannello",
       "points": [
         {
           "x": 160,
-          "y": 245.10839080810547,
+          "y": 67.40625,
           "ok": true,
           "blocker": "SPAN#.yr"
         },
         {
           "x": 140.8,
-          "y": 245.10839080810547,
+          "y": 67.40625,
           "ok": true,
           "blocker": "BUTTON#.M"
         },
         {
           "x": 179.2,
-          "y": 245.10839080810547,
+          "y": 67.40625,
           "ok": true,
           "blocker": "BUTTON#.M"
         }
       ],
       "width": 64,
-      "height": 44.00001525878906,
+      "height": 44,
       "clicked": true
     },
     {
@@ -2139,19 +2139,19 @@
       "points": [
         {
           "x": 285,
-          "y": 296.0927734375,
+          "y": 118.390625,
           "ok": true,
           "blocker": "path#.[object SVGAnimatedString]"
         },
         {
           "x": 271.8,
-          "y": 296.0927734375,
+          "y": 118.390625,
           "ok": true,
           "blocker": "BUTTON#.I"
         },
         {
           "x": 298.2,
-          "y": 296.0927734375,
+          "y": 118.390625,
           "ok": true,
           "blocker": "BUTTON#.I"
         }
@@ -2166,19 +2166,19 @@
       "points": [
         {
           "x": 289,
-          "y": 364.0927734375,
+          "y": 186.390625,
           "ok": true,
           "blocker": "path#.[object SVGAnimatedString]"
         },
         {
           "x": 275.8,
-          "y": 364.0927734375,
+          "y": 186.390625,
           "ok": true,
           "blocker": "BUTTON#documents-new-connection.j R Er"
         },
         {
           "x": 302.2,
-          "y": 364.0927734375,
+          "y": 186.390625,
           "ok": true,
           "blocker": "BUTTON#documents-new-connection.j R Er"
         }
@@ -2193,19 +2193,19 @@
       "points": [
         {
           "x": 134,
-          "y": 364.0927734375,
+          "y": 186.390625,
           "ok": true,
           "blocker": "INPUT#documents-search.c"
         },
         {
           "x": 59,
-          "y": 364.0927734375,
+          "y": 186.390625,
           "ok": true,
           "blocker": "INPUT#documents-search.c"
         },
         {
           "x": 209,
-          "y": 364.0927734375,
+          "y": 186.390625,
           "ok": true,
           "blocker": "INPUT#documents-search.c"
         }
@@ -3782,7 +3782,7 @@
     },
     {
       "panel": "320-cronologia-query",
-      "label": "_r_e6_",
+      "label": "_r_dq_",
       "points": [
         {
           "x": 160,
@@ -11612,23 +11612,23 @@
     },
     {
       "panel": "390-database",
-      "label": "Espandi pannello",
+      "label": "Riduci pannello",
       "points": [
         {
           "x": 195,
-          "y": 276.10870361328125,
+          "y": 73.640625,
           "ok": true,
           "blocker": "SPAN#.yr"
         },
         {
           "x": 175.8,
-          "y": 276.10870361328125,
+          "y": 73.640625,
           "ok": true,
           "blocker": "BUTTON#.M"
         },
         {
           "x": 214.2,
-          "y": 276.10870361328125,
+          "y": 73.640625,
           "ok": true,
           "blocker": "BUTTON#.M"
         }
@@ -11643,19 +11643,19 @@
       "points": [
         {
           "x": 355,
-          "y": 320.10870361328125,
+          "y": 117.640625,
           "ok": true,
           "blocker": "path#.[object SVGAnimatedString]"
         },
         {
           "x": 341.8,
-          "y": 320.10870361328125,
+          "y": 117.640625,
           "ok": true,
           "blocker": "BUTTON#.I"
         },
         {
           "x": 368.2,
-          "y": 320.10870361328125,
+          "y": 117.640625,
           "ok": true,
           "blocker": "BUTTON#.I"
         }
@@ -11670,19 +11670,19 @@
       "points": [
         {
           "x": 359,
-          "y": 381.10870361328125,
+          "y": 178.640625,
           "ok": true,
           "blocker": "path#.[object SVGAnimatedString]"
         },
         {
           "x": 345.8,
-          "y": 381.10870361328125,
+          "y": 178.640625,
           "ok": true,
           "blocker": "BUTTON#new-db-btn.j R Er"
         },
         {
           "x": 372.2,
-          "y": 381.10870361328125,
+          "y": 178.640625,
           "ok": true,
           "blocker": "BUTTON#new-db-btn.j R Er"
         }
@@ -11697,19 +11697,19 @@
       "points": [
         {
           "x": 169,
-          "y": 381.10870361328125,
+          "y": 178.640625,
           "ok": true,
           "blocker": "INPUT#db-search.c"
         },
         {
           "x": 73,
-          "y": 381.10870361328125,
+          "y": 178.640625,
           "ok": true,
           "blocker": "INPUT#db-search.c"
         },
         {
           "x": 265,
-          "y": 381.10870361328125,
+          "y": 178.640625,
           "ok": true,
           "blocker": "INPUT#db-search.c"
         }
@@ -12719,23 +12719,23 @@
     },
     {
       "panel": "390-schede",
-      "label": "Espandi pannello",
+      "label": "Riduci pannello",
       "points": [
         {
           "x": 195,
-          "y": 276.10870361328125,
+          "y": 73.640625,
           "ok": true,
           "blocker": "SPAN#.yr"
         },
         {
           "x": 175.8,
-          "y": 276.10870361328125,
+          "y": 73.640625,
           "ok": true,
           "blocker": "BUTTON#.M"
         },
         {
           "x": 214.2,
-          "y": 276.10870361328125,
+          "y": 73.640625,
           "ok": true,
           "blocker": "BUTTON#.M"
         }
@@ -12750,19 +12750,19 @@
       "points": [
         {
           "x": 355,
-          "y": 320.10870361328125,
+          "y": 117.640625,
           "ok": true,
           "blocker": "path#.[object SVGAnimatedString]"
         },
         {
           "x": 341.8,
-          "y": 320.10870361328125,
+          "y": 117.640625,
           "ok": true,
           "blocker": "BUTTON#.I"
         },
         {
           "x": 368.2,
-          "y": 320.10870361328125,
+          "y": 117.640625,
           "ok": true,
           "blocker": "BUTTON#.I"
         }
@@ -12777,19 +12777,19 @@
       "points": [
         {
           "x": 359,
-          "y": 381.10870361328125,
+          "y": 178.640625,
           "ok": true,
           "blocker": "path#.[object SVGAnimatedString]"
         },
         {
           "x": 345.8,
-          "y": 381.10870361328125,
+          "y": 178.640625,
           "ok": true,
           "blocker": "BUTTON#documents-new-connection.j R Er"
         },
         {
           "x": 372.2,
-          "y": 381.10870361328125,
+          "y": 178.640625,
           "ok": true,
           "blocker": "BUTTON#documents-new-connection.j R Er"
         }
@@ -12804,19 +12804,19 @@
       "points": [
         {
           "x": 169,
-          "y": 381.10870361328125,
+          "y": 178.640625,
           "ok": true,
           "blocker": "INPUT#documents-search.c"
         },
         {
           "x": 73,
-          "y": 381.10870361328125,
+          "y": 178.640625,
           "ok": true,
           "blocker": "INPUT#documents-search.c"
         },
         {
           "x": 265,
-          "y": 381.10870361328125,
+          "y": 178.640625,
           "ok": true,
           "blocker": "INPUT#documents-search.c"
         }
@@ -14393,7 +14393,7 @@
     },
     {
       "panel": "390-cronologia-query",
-      "label": "_r_e6_",
+      "label": "_r_dq_",
       "points": [
         {
           "x": 195,
@@ -24116,19 +24116,19 @@
       "label": "righe collegate",
       "points": [
         {
-          "x": 381.4921875,
+          "x": 389.7578125,
           "y": 353.34375,
           "ok": true,
           "blocker": "BUTTON#.link-btn"
         },
         {
-          "x": 354.73125,
+          "x": 362.996875,
           "y": 353.34375,
           "ok": true,
           "blocker": "BUTTON#.link-btn"
         },
         {
-          "x": 408.253125,
+          "x": 416.51875,
           "y": 353.34375,
           "ok": true,
           "blocker": "BUTTON#.link-btn"
@@ -25004,7 +25004,7 @@
     },
     {
       "panel": "844-cronologia-query",
-      "label": "_r_e6_",
+      "label": "_r_dq_",
       "points": [
         {
           "x": 422,

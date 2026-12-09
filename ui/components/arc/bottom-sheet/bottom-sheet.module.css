@@ -1,5 +1,8 @@
 .overlay { position: fixed; inset: 0; z-index: var(--z-drawer-backdrop); background: var(--sh-550); }
-.overlay[data-state="closed"], .sheet[data-state="closed"] { pointer-events: none !important; }
+.overlay[data-state="closed"], .sheet[data-state="closed"], .dialogLayer[data-state="closed"] { pointer-events: none !important; }
+.dialogLayer { position: fixed; inset: 0; z-index: var(--z-drawer); pointer-events: none; outline: none; }
+.dialogLayer .sheet { pointer-events: auto; z-index: 1; }
+.pinnedFooter { position: fixed; inset-inline: var(--sal) var(--sar); bottom: var(--area-bottom, 0px); z-index: 2; pointer-events: auto; }
 .sheet {
   position: fixed; z-index: var(--z-drawer); inset-inline: var(--sal) var(--sar);
   bottom: calc(var(--area-bottom, 0px) - var(--sheet-extension));
@@ -9,6 +12,10 @@
   padding-bottom: var(--sheet-extension); border: 1px solid var(--border-strong); border-bottom: 0;
   border-radius: var(--radius-lg) var(--radius-lg) 0 0; background: var(--surface-raised);
   color: var(--foreground); box-shadow: var(--shadow-floating); font-family: var(--font-body); outline: none;
+}
+.sheet[data-has-pinned-footer] {
+  bottom: calc(var(--area-bottom, 0px) + var(--nav-mobile, 0px) - var(--sheet-extension));
+  height: calc(var(--sheet-max) * (var(--area-altezza, 100dvh) - var(--nav-mobile, 0px)) + var(--sheet-extension));
 }
 .header { position: relative; flex: none; padding: 0 12px 8px; cursor: grab; touch-action: none; user-select: none; border-bottom: 1px solid var(--border); }
 .sheet[data-fit-content] { height: auto; max-height: calc(.94 * var(--area-altezza, 100dvh) + var(--sheet-extension)); }

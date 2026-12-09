@@ -2,6 +2,7 @@ import { $, emit as emitSocket, esc, refreshLucideIcons, scaricaFile, toast, not
 import { socket } from './socket.js';
 import { chiediConferma } from './conferma.js';
 import { closeDrawers } from './responsive.js';
+import { collegaSwipeTab } from './mobile-gestures.js';
 import { mountArcControls, renderDataEmpty, removeDialog } from '../arc/ui.js';
 import { mountThemeSection, unmountThemeSection } from './theme.js';
 import { mountScorciatoieSection } from './scorciatoie-ui.js';
@@ -781,6 +782,18 @@ export function initAppSettingsPanel() {
       const target = tabs[e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : (i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
       if (target) { selectTab(target.dataset.tab); target.focus(); }
     }
+  });
+  collegaSwipeTab(q('.appset-content'), {
+    guard: () => visible() && !document.querySelector('.overlay:not(.hidden), [role="alertdialog"], [role="dialog"], [role="menu"][data-state="open"], [data-arc-select-popup]'),
+    onStep: (step) => {
+      const tabs = [...panel.querySelectorAll('.appset-tabs [role="tab"]:not([hidden])')];
+      const i = tabs.findIndex(t => t.getAttribute('aria-selected') === 'true');
+      const target = i >= 0 ? tabs[i + step] : null;
+      if (!target) return false;
+      selectTab(target.dataset.tab);
+      target.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+      return true;
+    },
   });
 
   document.addEventListener('codedb:feedback-aptico-changed', e => {

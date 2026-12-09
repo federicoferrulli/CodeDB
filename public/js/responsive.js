@@ -5,6 +5,7 @@ import { notificaCambioLarghezza } from './splitview.js';
 import { initViewport } from './viewport.js';
 import { etichettaCombo, mappaAttiva } from './scorciatoie.js';
 import { openNavigationSheet, closeNavigationSheet } from '../arc/ui.js';
+import { initBackNavigation, collegaSwipeTab } from './mobile-gestures.js';
 
 // Su mobile/tablet connessioni e database usano il BottomSheet Arc;
 // lo schema query mantiene il drawer. Il desktop conserva gli stessi nodi.
@@ -103,29 +104,61 @@ export function toggleDrawer(sel) {
   const el = $(sel);
   const willOpen = !el.classList.contains('open');
   drawerOpener = document.activeElement;
+  if (mq.matches && sel !== '#query-schema-sidebar') {
+    if (!willOpen) {
+      closeDrawers({ restoreFocus: true });
+      return;
+    }
+    if ($('#query-schema-sidebar')?.classList.contains('open')) {
+      $('#query-schema-sidebar').classList.remove('open');
+      $('#drawer-backdrop')?.classList.add('hidden');
+    }
+    for (const other of ['#conn-sidebar', '#sidebar']) {
+      if (other !== sel) $(other)?.classList.remove('open');
+    }
+    el.classList.add('open');
+    syncDrawers();
+    openNavigationSheet(el, ({ replaced = false } = {}) => {
+      if (replaced) {
+        el.classList.remove('open');
+        syncDrawers();
+        return;
+      }
+      closeDrawers({ restoreFocus: true });
+    });
+    return;
+  }
   closeDrawers({ immediate: true }); // il cambio pannello restituisce subito i nodi al loro controller
   if (!drawerOpener?.isConnected) drawerOpener = document.activeElement;
   if (willOpen) {
     el.classList.add('open');
     syncDrawers();
-    if (mq.matches && sel !== '#query-schema-sidebar') {
-      openNavigationSheet(el, () => closeDrawers({ restoreFocus: true }));
-    } else {
-      $('#drawer-backdrop').classList.remove('hidden');
-      el.querySelector('input, button, [tabindex="0"]')?.focus();
-    }
+    $('#drawer-backdrop').classList.remove('hidden');
+    el.querySelector('input, button, [tabindex="0"]')?.focus();
   }
 }
 
 export function initResponsive() {
   collegaGestiSchema();
-  // Android invia Indietro al livello aperto, usando gli stessi annullamenti di Escape.
-  window.__codedbBack = () => {
-    const layer = document.querySelector('.overlay:not(.hidden), .palette-overlay:not(.hidden), .arc-navigation-sheet, #query-schema-sidebar.open, #context-menu:not(.hidden), .toolbar-dropdown-menu:not(.hidden), [role="menu"][data-state="open"], [data-arc-select-popup], .ac-list:not(.hidden), .onb-fumetto, #fk-pannello[aria-hidden="false"]');
-    if (!layer) return false;
-    (document.activeElement || document.body).dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', bubbles: true, cancelable: true }));
-    return true;
-  };
+  // Gestione unificata del gesto Indietro (Android WebView, Escape, browser mobile).
+  initBackNavigation();
+  // Swipe orizzontale dentro il BottomSheet aperto per cambiare tab della bottom nav.
+  collegaSwipeTab(document.body, {
+    guard: (e) => {
+      if (!mq.matches) return false;
+      const target = e.target instanceof Element ? e.target : null;
+      if (!target?.closest('.arc-navigation-sheet[data-has-pinned-footer] .arc-navigation-slot')) return false;
+      return !document.querySelector('#context-menu:not(.hidden), .toolbar-dropdown-menu:not(.hidden), [role="menu"][data-state="open"], [data-arc-select-popup], .overlay:not(.hidden), [role="alertdialog"]');
+    },
+    onStep: (step) => {
+      const items = [...document.querySelectorAll('#mobile-bottom-nav .mobile-nav-item:not(:disabled)')];
+      const currentIdx = items.findIndex(btn => btn.getAttribute('aria-expanded') === 'true');
+      const next = currentIdx >= 0 ? items[currentIdx + step] : null;
+      if (!next) return false;
+      next.click();
+      return true;
+    },
+  });
   initViewport();
   $('#navigator').classList.toggle('collapsed', localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === 'true');
   syncDrawers();

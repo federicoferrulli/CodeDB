@@ -2,6 +2,7 @@ import { $, emit as emitSocket, esc, refreshLucideIcons, scaricaFile, toast } fr
 import { socket } from './socket.js';
 import { chiediConferma } from './conferma.js';
 import { closeDrawers } from './responsive.js';
+import { collegaSwipeTab } from './mobile-gestures.js';
 import { mountArcControls, renderDataEmpty, openNavigationSheet, closeNavigationSheet } from '../arc/ui.js';
 
 // La sezione conserva il workspace montato: tornare ai dati non perde editor o selezioni.
@@ -123,6 +124,18 @@ export function initMcpPanel() {
       selectPane(target.dataset.pane); target.focus();
     }
     if (e.key === 'Escape' && !q('#mcp-detail').hidden && pane === 'activity') { e.preventDefault(); closeDetail(); }
+  });
+  collegaSwipeTab(q('.mcp-content'), {
+    guard: () => visible() && q('#mcp-detail')?.hidden !== false && !document.querySelector('.overlay:not(.hidden), .arc-navigation-sheet, [role="alertdialog"], [role="dialog"], [role="menu"][data-state="open"], [data-arc-select-popup]'),
+    onStep: (step) => {
+      const tabs = [...panel.querySelectorAll('.mcp-tabs [role="tab"]:not([hidden])')];
+      const i = tabs.findIndex(t => t.getAttribute('aria-selected') === 'true');
+      const target = i >= 0 ? tabs[i + step] : null;
+      if (!target) return false;
+      selectPane(target.dataset.pane);
+      target.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+      return true;
+    },
   });
   document.addEventListener('visibilitychange', schedule);
   socket.on('disconnect', () => { if (visible()) { resetSecret(); generation++; requestSequence++; detailSequence++; clearTimeout(timer); clearActivity(); status = null; const form = q('#mcp-settings-form'); if (form) form.inert = true; error('Connessione interrotta. Riconnessione in corso…'); } });

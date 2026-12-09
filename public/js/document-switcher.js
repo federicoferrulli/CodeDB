@@ -28,13 +28,14 @@ export function initDocumentSwitcher() {
   let listResize;
   opener.setAttribute('aria-controls', panel.id);
   opener.setAttribute('aria-expanded', 'false');
-  const close = () => {
+  const close = ({ replaced = false } = {}) => {
     if (!open) return;
     open = false;
     listResize?.disconnect();
     hideContextMenu();
-    closeNavigationSheet();
     opener.setAttribute('aria-expanded', 'false');
+    if (replaced) return;
+    closeNavigationSheet();
     (mq.matches ? opener : $('#tab-bar [aria-selected="true"]') || $('#menu-conns-btn')).focus({ preventScroll: true });
   };
   mq.addEventListener('change', close);
@@ -126,7 +127,7 @@ export function initDocumentSwitcher() {
   search.addEventListener('input', () => render());
   opener.addEventListener('click', () => {
     if (open) { close(); return; }
-    closeDrawers({ immediate: true });
+    if ($('#query-schema-sidebar')?.classList.contains('open')) closeDrawers({ immediate: true });
     saveWorkspaceInputs(); search.value = ''; render();
     open = true;
     opener.setAttribute('aria-expanded', 'true');

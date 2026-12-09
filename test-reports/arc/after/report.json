@@ -143,7 +143,7 @@
       "status": 503
     },
     {
-      "url": "https://fonts.gstatic.com/s/inter/v20/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2",
+      "url": "https://fonts.gstatic.com/s/inter/v21/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa25L7SUc.woff2",
       "status": 503
     },
     {
@@ -156,7 +156,7 @@
     }
   ],
   "controls": {
-    "buttons": 309,
+    "buttons": 308,
     "inputs": 75,
     "unlabeledInputs": []
   },
@@ -1259,22 +1259,22 @@
   "resources": [
     {
       "name": "/arc/ui.css",
-      "bytes": 51506,
+      "bytes": 51571,
       "duration": 0
     },
     {
       "name": "/css/style.css",
-      "bytes": 268338,
+      "bytes": 268251,
       "duration": 0
     },
     {
       "name": "/css/arc-theme.css",
-      "bytes": 23227,
+      "bytes": 23942,
       "duration": 0
     },
     {
       "name": "/css/workbench.css",
-      "bytes": 178061,
+      "bytes": 178596,
       "duration": 0
     },
     {
@@ -1285,11 +1285,11 @@
     {
       "name": "/css/app-settings.css",
       "bytes": 12944,
-      "duration": 19
+      "duration": 0
     },
     {
       "name": "/css/transfers.css",
-      "bytes": 5915,
+      "bytes": 7543,
       "duration": 0
     },
     {
@@ -1299,8 +1299,18 @@
     },
     {
       "name": "/js/theme-init.js",
-      "bytes": 906,
-      "duration": 26
+      "bytes": 3447,
+      "duration": 0
+    },
+    {
+      "name": "/codedb.png",
+      "bytes": 29719,
+      "duration": 4
+    },
+    {
+      "name": "/socket.io/socket.io.js",
+      "bytes": 37660,
+      "duration": 2
     },
     {
       "name": "/js/lib/three.min.js",
@@ -1318,44 +1328,34 @@
       "duration": 0
     },
     {
-      "name": "/socket.io/socket.io.js",
-      "bytes": 37660,
-      "duration": 21
-    },
-    {
-      "name": "/codedb.png",
-      "bytes": 29719,
-      "duration": 29
-    },
-    {
       "name": "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap",
       "bytes": 0,
-      "duration": 24
+      "duration": 2
     },
     {
       "name": "/css/tokens.css",
-      "bytes": 26301,
+      "bytes": 28635,
       "duration": 0
     },
     {
       "name": "/css/base.css",
-      "bytes": 3170,
+      "bytes": 3328,
       "duration": 0
     },
     {
       "name": "/js/conferma.js",
       "bytes": 453,
-      "duration": 24
+      "duration": 4
     },
     {
       "name": "/arc/ui.js",
-      "bytes": 679890,
+      "bytes": 681124,
       "duration": 0
     },
     {
       "name": "/js/state.js",
       "bytes": 861,
-      "duration": 23
+      "duration": 3
     },
     {
       "name": "/js/tabs.js",
@@ -1374,7 +1374,7 @@
     },
     {
       "name": "/js/graph3d.js",
-      "bytes": 77789,
+      "bytes": 77958,
       "duration": 0
     },
     {
@@ -1384,7 +1384,7 @@
     },
     {
       "name": "/js/connmanager.js",
-      "bytes": 10441,
+      "bytes": 10522,
       "duration": 0
     },
     {
@@ -1399,7 +1399,7 @@
     },
     {
       "name": "/js/dbtree.js",
-      "bytes": 17173,
+      "bytes": 17543,
       "duration": 0
     },
     {
@@ -1429,7 +1429,7 @@
     },
     {
       "name": "/js/insert.js",
-      "bytes": 34859,
+      "bytes": 35087,
       "duration": 0
     },
     {
@@ -1464,7 +1464,7 @@
     },
     {
       "name": "/js/transfers.js",
-      "bytes": 16820,
+      "bytes": 23679,
       "duration": 0
     },
     {
@@ -1498,14 +1498,14 @@
       "duration": 0
     },
     {
-      "name": "/js/health.js",
-      "bytes": 9413,
+      "name": "/js/app-settings-panel.js",
+      "bytes": 34055,
       "duration": 0
     },
     {
-      "name": "/js/app-settings-panel.js",
-      "bytes": 32557,
-      "duration": 22
+      "name": "/js/health.js",
+      "bytes": 9413,
+      "duration": 0
     },
     {
       "name": "/js/sessions.js",
@@ -1519,12 +1519,12 @@
     },
     {
       "name": "/js/colltabs.js",
-      "bytes": 31204,
+      "bytes": 31189,
       "duration": 0
     },
     {
       "name": "/js/splitview.js",
-      "bytes": 72885,
+      "bytes": 72870,
       "duration": 0
     },
     {
@@ -1549,7 +1549,7 @@
     },
     {
       "name": "/js/onboarding.js",
-      "bytes": 27805,
+      "bytes": 27850,
       "duration": 0
     },
     {
@@ -1559,12 +1559,12 @@
     },
     {
       "name": "/js/theme.js",
-      "bytes": 29539,
+      "bytes": 35212,
       "duration": 0
     },
     {
       "name": "/js/feedback.js",
-      "bytes": 4516,
+      "bytes": 6087,
       "duration": 0
     },
     {
@@ -1584,13 +1584,13 @@
     },
     {
       "name": "/js/pane-runtime.js",
-      "bytes": 11158,
+      "bytes": 15430,
       "duration": 0
     },
     {
       "name": "/js/query-document.js",
       "bytes": 908,
-      "duration": 34
+      "duration": 4
     },
     {
       "name": "/js/document-switcher.js",
@@ -1704,7 +1704,7 @@
     },
     {
       "name": "/js/navigator-motion.js",
-      "bytes": 3686,
+      "bytes": 8348,
       "duration": 0
     },
     {
@@ -1823,11 +1823,6 @@
       "duration": 0
     },
     {
-      "name": "/js/import-status.js",
-      "bytes": 519,
-      "duration": 17
-    },
-    {
       "name": "/js/csv.js",
       "bytes": 3828,
       "duration": 0
@@ -1836,6 +1831,11 @@
       "name": "/js/import-batch.js",
       "bytes": 1171,
       "duration": 0
+    },
+    {
+      "name": "/js/import-status.js",
+      "bytes": 519,
+      "duration": 6
     },
     {
       "name": "/js/export-selezione.js",
@@ -1865,7 +1865,7 @@
     {
       "name": "/js/query-native.js",
       "bytes": 588,
-      "duration": 18
+      "duration": 8
     },
     {
       "name": "/js/query-mongosh.js",
@@ -1904,7 +1904,7 @@
     },
     {
       "name": "/js/sql-split.js",
-      "bytes": 5730,
+      "bytes": 5927,
       "duration": 0
     },
     {
@@ -1964,7 +1964,7 @@
     },
     {
       "name": "/js/theme-colori.js",
-      "bytes": 19471,
+      "bytes": 21095,
       "duration": 0
     },
     {
@@ -2015,7 +2015,7 @@
     {
       "name": "/js/sql-file-limits.mjs",
       "bytes": 143,
-      "duration": 11
+      "duration": 5
     },
     {
       "name": "/js/sql-blocchi.mjs",
@@ -2040,41 +2040,36 @@
     {
       "name": "/js/costruttori-bson.js",
       "bytes": 681,
-      "duration": 10
+      "duration": 5
     },
     {
-      "name": "/socket.io/?EIO=4&transport=polling&t=v27gi762",
+      "name": "/socket.io/?EIO=4&transport=polling&t=jkn9g8ui",
       "bytes": 118,
       "duration": 2
     },
     {
-      "name": "/socket.io/?EIO=4&transport=polling&t=v27iiwoq&sid=pAipvGBgPR6ERFRyAAAC",
+      "name": "/socket.io/?EIO=4&transport=polling&t=jkncoyo0&sid=ZdkFpK5Yj5UQpRpsAAAC",
       "bytes": 2,
+      "duration": 3
+    },
+    {
+      "name": "/socket.io/?EIO=4&transport=polling&t=jkncp6nv&sid=ZdkFpK5Yj5UQpRpsAAAC",
+      "bytes": 32,
       "duration": 4
     },
     {
-      "name": "/socket.io/?EIO=4&transport=polling&t=v27ij5v6&sid=pAipvGBgPR6ERFRyAAAC",
-      "bytes": 32,
-      "duration": 2
-    },
-    {
-      "name": "/socket.io/?EIO=4&transport=polling&t=v27jb0c1&sid=pAipvGBgPR6ERFRyAAAC",
+      "name": "/socket.io/?EIO=4&transport=polling&t=jkne2kga&sid=ZdkFpK5Yj5UQpRpsAAAC",
       "bytes": 98,
-      "duration": 2
+      "duration": 4
     },
     {
-      "name": "/socket.io/?EIO=4&transport=polling&t=v27jbh04&sid=pAipvGBgPR6ERFRyAAAC",
+      "name": "/socket.io/?EIO=4&transport=polling&t=jkne2uoa&sid=ZdkFpK5Yj5UQpRpsAAAC",
       "bytes": 2,
       "duration": 2
     },
     {
-      "name": "/socket.io/?EIO=4&transport=polling&t=v27jfbyq&sid=pAipvGBgPR6ERFRyAAAC",
+      "name": "/socket.io/?EIO=4&transport=polling&t=jkne6o2n&sid=ZdkFpK5Yj5UQpRpsAAAC",
       "bytes": 2,
-      "duration": 1
-    },
-    {
-      "name": "/socket.io/?EIO=4&transport=polling&t=v27jgj8d&sid=pAipvGBgPR6ERFRyAAAC",
-      "bytes": 352,
       "duration": 2
     },
     {
