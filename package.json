@@ -1,7 +1,7 @@
 {
   "name": "codedb",
   "version": "0.3.0-beta.3",
-  "description": "DBeaver-like web GUI for MongoDB with real-time socket updates",
+  "description": "DBeaver-like web GUI for MongoDB, MySQL and PostgreSQL with real-time socket updates",
   "license": "AGPL-3.0-only",
   "author": "Federico 'Keus' Ferrulli",
   "repository": {
@@ -135,7 +135,6 @@
     "electron": "^43.2.0",
     "electron-builder": "^26.15.3",
     "esbuild": "^0.28.2",
-    "leaflet": "^1.9.4",
     "lucide-react": "^1.52.0",
     "motion": "^14.0.0",
     "playwright": "^1.62.1",

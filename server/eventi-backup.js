@@ -18,7 +18,10 @@ function createModule({ lock, identita, operazioni, audit, errori, config, vault
   // socket; il server completo lo possiede e lo chiude in operazioni.
   const restoreOperations = operazioni.restoreOperations ||= createRestoreOperationRegistry();
   function registra(socketContext, lifecycle) {
-    const backups = new Map();
+    // La mappa appartiene al contesto del socket e non alla singola registrazione:
+    // sopravvive alla Socket Recovery (server/socket.js) così un backup avviato
+    // prima della riconnessione resta annullabile via `backup:cancel`.
+    const backups = socketContext.backups ||= new Map();
     // --- Operazioni Backup & Restore -------------------------------------------
 
     lifecycle.safeOn('backup:run', async (payload, cb) => {

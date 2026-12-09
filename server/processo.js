@@ -27,9 +27,11 @@ function creaProcesso(getServer, processo = process) {
     SIGINT: () => gracefulShutdown('SIGINT'),
     SIGTERM: () => gracefulShutdown('SIGTERM'),
     uncaughtException: (err, origin) => {
-      console.error(`[Process] Uncaught Exception (${origin}):`, err);
-      if (eccezioneFatale(err)) gracefulShutdown('uncaughtException');
-      else console.error('[Process] Errore considerato recuperabile: il server resta in esecuzione.');
+      // Dopo un'eccezione non catturata lo stato in memoria (budget sessioni,
+      // lock di connessione, pool e transazioni) può essere inconsistente:
+      // si avvia sempre l'arresto controllato invece di proseguire.
+      console.error(`[Process] Eccezione non gestita (${origin}): avvio arresto controllato.`, err);
+      gracefulShutdown('uncaughtException');
     },
     unhandledRejection: (reason, promise) => console.error('[Process] Unhandled Rejection in Promise:', promise, 'motivo:', reason),
   };

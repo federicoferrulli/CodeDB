@@ -15,6 +15,7 @@ function createModule({ identita, trasporto, budget, config, connessioni, lock, 
   const contesti = new Set();
   const recuperabili = new Map();
   const pendenti = new Set();
+  const sessioniStaccate = new Set();
   let inChiusura = false;
   function track(promise) {
     const p = Promise.resolve(promise);
@@ -41,8 +42,17 @@ function createModule({ identita, trasporto, budget, config, connessioni, lock, 
   function beginShutdown() {
     inChiusura = true;
     for (const ctx of contesti) for (const sess of ctx.sessions.values()) {
+      // Marca lo shutdown PRIMA di svegliare eventuali attese di riconnessione:
+      // senza questo flag `assertOpen()` in `reconnectSession()` vede `sess.closed`
+      // ancora falso e riprende il ciclo fino a 14 tentativi, bloccando `drain()`.
+      sess.shuttingDown = true;
       if (ctx.timerRipresa) track(interrompiQuery(sess));
       else if (sess.scripts) for (const run of sess.scripts.values()) run.abort();
+      if (sess.mongosh) track(sess.mongosh.close());
+      sess.cancelReconnectWait?.();
+    }
+    for (const sess of sessioniStaccate) {
+      sess.shuttingDown = true;
       if (sess.mongosh) track(sess.mongosh.close());
       sess.cancelReconnectWait?.();
     }
@@ -209,6 +219,7 @@ function createModule({ identita, trasporto, budget, config, connessioni, lock, 
     }
 
     async function finalizzaSessione(sess) {
+      sessioniStaccate.delete(sess);
       try {
         sess.closeScriptUploads?.();
         await interrompiQuery(sess);
@@ -235,6 +246,11 @@ function createModule({ identita, trasporto, budget, config, connessioni, lock, 
       // chiudere il tab stacca la UI ma non spegne il driver sotto un lavoro vivo.
       if (sess.operationLeases > 0) {
         sess.detachedForOperation = true;
+        sessioniStaccate.add(sess);
+        if (inChiusura) {
+          sess.shuttingDown = true;
+          sess.cancelReconnectWait?.();
+        }
         return;
       }
       sess.closed = true;
@@ -478,7 +494,7 @@ function createModule({ identita, trasporto, budget, config, connessioni, lock, 
       closeSession,
       closeAllSessions,
       withConnectLock,
-      get socketClosed() { return socketClosed; },
+      get socketClosed() { return socketClosed || inChiusura; },
       safeOn,
       delegate,
       amministrativo,

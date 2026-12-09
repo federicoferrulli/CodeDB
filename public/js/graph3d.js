@@ -63,12 +63,14 @@ export function pausaGrafo3d() {
   distruggiGrafo();
 }
 
-allaChiusura(() => {
+allaChiusura((tabId) => {
+  if (!graphOwnerTabId || graphOwnerTabId !== tabId) return;
   distruggiGrafo();
   if (graphResizeObserver) {
     try { graphResizeObserver.disconnect(); } catch { /* già disconnesso */ }
     graphResizeObserver = null;
   }
+  graphOwnerTabId = null;
   currentSchemaData = null;
   selectedNodeId = null;
   activeShortestPath = null;
@@ -177,6 +179,7 @@ function distruggiGrafo() {
   }
   textTextureCache = new Map();
 }
+let graphOwnerTabId = null;
 let currentSchemaData = null;
 let selectedNodeId = null;
 let autoRotateActive = false;
@@ -450,6 +453,7 @@ export function renderGraph3d({ preserveInstance = false } = {}) {
     return;
   }
 
+  graphOwnerTabId = activeTab()?.id || null;
   currentSchemaData = sourceSchema;
   ultimaPolicy = policy;
   updatePathUI();

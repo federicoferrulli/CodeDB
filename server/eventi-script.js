@@ -11,7 +11,7 @@ const { createScriptRun, anteprimaTesto } = require('../db/ScriptRunner');
 const { isWriteSql } = require('../auth/capabilities');
 const { chiudiSessioneSql } = require('../db/sqlSessione');
 
-function createModule({ lock, query, audit, dependencies, errori }) {
+function createModule({ lock, query, audit, dependencies, errori, config }) {
   const uploads = createImportUploadRegistry({ maxBytes: MAX_SQL_STATEMENT_BYTES, maxTotalBytes: 2 * MAX_SQL_STATEMENT_BYTES });
   function registra(socketContext, lifecycle) {
     for (const action of ['state', 'reset', 'closeStream', 'answer']) {
@@ -70,7 +70,8 @@ function createModule({ lock, query, audit, dependencies, errori }) {
         // Anche una scrittura conclusa senza ack deve restare riconoscibile.
         // A quota piena rifiutiamo il nuovo avvio prima di toccare il database.
         if (esiti.size >= 8) throw new Error('Ci sono già otto risultati di query in attesa di consegna su questo tab.');
-        const maxEsitiBytes = query.maxQueryResultsBytes ? query.maxQueryResultsBytes() : Math.max(parseInt(process.env.CODEDB_QUERY_RESULTS_MAX_BYTES, 10) || 32 * 1024 * 1024, 1024 * 1024);
+        const envAttivo = (config && (config.liveEnv || config.env)) || process.env;
+        const maxEsitiBytes = query.maxQueryResultsBytes ? query.maxQueryResultsBytes() : Math.max(parseInt(envAttivo.CODEDB_QUERY_RESULTS_MAX_BYTES, 10) || 32 * 1024 * 1024, 1024 * 1024);
         let bytesAttuali = 0;
         for (const v of esiti.values()) bytesAttuali += v.bytes || 0;
         if (bytesAttuali >= maxEsitiBytes) {

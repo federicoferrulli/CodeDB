@@ -18,6 +18,38 @@ let PORT = PORTA_RICHIESTA || 3030;
 const ICON_PATH = path.join(__dirname, 'public', 'codedb.ico');
 
 let mainWindow = null;
+// Riferimento al server incorporato avviato da questo processo Electron,
+// così alla chiusura dell'app viene arrestato in modo ordinato (`srv.stop()`).
+let embeddedServer = null;
+let serverShutdownState = 'idle'; // 'idle' | 'stopping' | 'stopped'
+const SERVER_STOP_TIMEOUT_MS = 5000;
+
+async function arrestaServerIncorporato() {
+  if (!embeddedServer || serverShutdownState !== 'idle') return false;
+  serverShutdownState = 'stopping';
+  const srv = embeddedServer;
+  let timer;
+  let timedOut = false;
+  try {
+    await Promise.race([
+      Promise.resolve(srv.stop()),
+      new Promise((resolve) => {
+        timer = setTimeout(() => {
+          timedOut = true;
+          console.warn(`[Electron] Timeout (${SERVER_STOP_TIMEOUT_MS} ms) durante l'arresto del server incorporato.`);
+          resolve();
+        }, SERVER_STOP_TIMEOUT_MS);
+        timer.unref?.();
+      }),
+    ]);
+  } catch (err) {
+    console.error('[Electron] Errore durante l\'arresto del server incorporato:', err);
+  } finally {
+    clearTimeout(timer);
+    serverShutdownState = 'stopped';
+  }
+  return timedOut;
+}
 // Un orchestratore può fornire lo stesso segreto sia a un server CodeDB già
 // avviato sia a Electron: è il solo caso in cui il riuso fra processi è valido.
 // Senza valore ricevuto, ogni avvio genera un'identità nuova e non riusa server
@@ -130,6 +162,21 @@ if (!gotLock) {
     app.quit();
   });
 
+  app.on('before-quit', (event) => {
+    // Se esistono ancora finestre aperte, proteggiChiusura gestisce prima la
+    // conferma di chiusura (will-prevent-unload) e richiama app.quit() solo
+    // dopo la chiusura effettiva: non fermare il server finché l'utente può
+    // ancora annullare l'uscita.
+    if (BrowserWindow.getAllWindows().length > 0) return;
+    if (!embeddedServer || serverShutdownState === 'stopped') return;
+    event.preventDefault();
+    if (serverShutdownState === 'stopping') return;
+    arrestaServerIncorporato().then((timedOut) => {
+      if (timedOut) app.exit(0);
+      else app.quit();
+    });
+  });
+
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit();
   });
@@ -240,6 +287,7 @@ async function main() {
       if (typeof srv.startServer !== 'function') {
         throw new Error('server.js non espone startServer(): versione incompatibile.');
       }
+      embeddedServer = srv;
       await srv.startServer();
       if (srv.server) proteggiDesktop(srv.server, INSTANCE_SECRET);
     } catch (err) {

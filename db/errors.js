@@ -75,18 +75,20 @@ function nomeDi(err) {
 
 // Valori correnti dei limiti configurabili: citarli nel messaggio evita il
 // classico "quanto vale questo timeout?" (e la variabile d'ambiente da toccare).
-function msQueryTimeout() {
-  const m = parseInt(process.env.CODEDB_QUERY_TIMEOUT_MS, 10);
+// Accetta `env` (es. `config.liveEnv`) per riflettere le impostazioni aggiornate
+// a caldo senza leggere soltanto `process.env`.
+function msQueryTimeout(env = process.env) {
+  const m = parseInt((env || process.env).CODEDB_QUERY_TIMEOUT_MS, 10);
   return Number.isFinite(m) ? Math.max(m, 0) : 30000;
 }
 
-function msAggregateTimeout() {
-  const m = parseInt(process.env.CODEDB_AGGREGATE_TIMEOUT_MS, 10);
+function msAggregateTimeout(env = process.env) {
+  const m = parseInt((env || process.env).CODEDB_AGGREGATE_TIMEOUT_MS, 10);
   return Number.isFinite(m) ? Math.max(m, 0) : 120000;
 }
 
-function msCountTimeout() {
-  const m = parseInt(process.env.CODEDB_COUNT_TIMEOUT_MS, 10);
+function msCountTimeout(env = process.env) {
+  const m = parseInt((env || process.env).CODEDB_COUNT_TIMEOUT_MS, 10);
   return Number.isFinite(m) ? Math.max(m, 0) : 5000;
 }
 
@@ -226,30 +228,31 @@ function regolaAuth(err, ctx) {
 
 // --- Timeout e interruzioni -------------------------------------------------
 
-function regolaTimeout(err) {
+function regolaTimeout(err, ctx) {
   const code = codiceDi(err);
   const codeName = codeNameDi(err);
   const msg = testo(err).toLowerCase();
+  const env = (ctx && ctx.env) || process.env;
 
   // MongoDB: maxTimeMS scaduto (codice 50)
   if (code === '50' || codeName === 'maxtimemsexpired'
     || msg.includes('operation exceeded time limit')) {
     return {
-      causa: `La query ha superato il tempo massimo consentito (${msQueryTimeout()} ms per una lettura, ${msAggregateTimeout()} ms per un'aggregazione) ed è stata interrotta dal server`,
+      causa: `La query ha superato il tempo massimo consentito (${msQueryTimeout(env)} ms per una lettura, ${msAggregateTimeout(env)} ms per un'aggregazione) ed è stata interrotta dal server`,
       rimedio: 'restringi il filtro o riduci le righe lette, crea un indice sui campi filtrati/ordinati (la vista Dettagli mostra quelli esistenti); se l\'attesa lunga è prevista, alza il limite con le variabili d\'ambiente CODEDB_QUERY_TIMEOUT_MS e CODEDB_AGGREGATE_TIMEOUT_MS',
     };
   }
   // PostgreSQL: 57014 query_canceled (statement_timeout o annullamento manuale)
   if (code === '57014' || msg.includes('canceling statement due to statement timeout')) {
     return {
-      causa: `Query annullata: ha superato il tempo massimo consentito (${msQueryTimeout()} ms) oppure è stata interrotta manualmente`,
+      causa: `Query annullata: ha superato il tempo massimo consentito (${msQueryTimeout(env)} ms) oppure è stata interrotta manualmente`,
       rimedio: 'restringi il filtro, aggiungi un indice sulle colonne filtrate/ordinate, oppure alza il limite con la variabile d\'ambiente CODEDB_QUERY_TIMEOUT_MS',
     };
   }
   // MySQL: 3024 max_execution_time, 1317 interrotta (KILL QUERY)
   if (code === 'ER_QUERY_TIMEOUT' || msg.includes('maximum statement execution time exceeded')) {
     return {
-      causa: `Query interrotta da MySQL: ha superato il tempo massimo consentito (${msQueryTimeout()} ms)`,
+      causa: `Query interrotta da MySQL: ha superato il tempo massimo consentito (${msQueryTimeout(env)} ms)`,
       rimedio: 'restringi il filtro, aggiungi un indice sulle colonne filtrate/ordinate, oppure alza il limite con la variabile d\'ambiente CODEDB_QUERY_TIMEOUT_MS',
     };
   }
@@ -258,7 +261,7 @@ function regolaTimeout(err) {
   // strategia uccide la query con KILL QUERY e butta via la connessione.
   if (code === 'PROTOCOL_SEQUENCE_TIMEOUT' || msg.includes('query inactivity timeout')) {
     return {
-      causa: `La query ha superato il tempo massimo consentito (${msAggregateTimeout()} ms) ed è stata interrotta`,
+      causa: `La query ha superato il tempo massimo consentito (${msAggregateTimeout(env)} ms) ed è stata interrotta`,
       rimedio: 'restringi il filtro o l\'insieme di righe toccate, aggiungi un indice sulle colonne filtrate/ordinate; se l\'attesa lunga è prevista (un ALTER su una tabella grande, un UPDATE massivo), alza il limite con la variabile d\'ambiente CODEDB_AGGREGATE_TIMEOUT_MS',
     };
   }

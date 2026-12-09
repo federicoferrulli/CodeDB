@@ -3,10 +3,14 @@
 // CodeDB — errori. Stato e dipendenze appartengono alla singola istanza.
 const { spiegaErrore } = require('../db/errors');
 
-function createModule() {
+function createModule({ config } = {}) {
   /* ---------------------------------------------------------------------------
    * Helpers
    * ------------------------------------------------------------------------- */
+
+  function envAttivo() {
+    return (config && (config.liveEnv || config.env)) || process.env;
+  }
 
   // Messaggio d'errore destinato all'utente. Passa da `spiegaErrore` (db/errors.js),
   // che riconosce gli errori tipici dei driver e li riscrive come "cosa è successo
@@ -15,7 +19,9 @@ function createModule() {
   // spiegare qui vale per tutta l'applicazione. Un errore non riconosciuto — o già
   // spiegato — torna indietro immutato.
   function errMsg(err, ctx) {
-    return spiegaErrore(err, ctx || (err && err._ctx) || {});
+    const base = ctx || (err && err._ctx) || {};
+    const contesto = base && base.env ? base : { ...base, env: envAttivo() };
+    return spiegaErrore(err, contesto);
   }
 
   // Corsa contro un timeout: se `promise` non si risolve entro `ms`, rigetta con

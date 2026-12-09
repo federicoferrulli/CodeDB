@@ -1,6 +1,5 @@
 import { chiediConferma } from './conferma.js';
 import { mountArcControls } from '../arc/ui.js';
-'use strict';
 
 import { state } from './state.js';
 import { colonneRisultato } from './table-cols.js';

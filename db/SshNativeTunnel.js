@@ -8,6 +8,58 @@ const crypto = require('node:crypto');
 const { spawn, execFileSync } = require('node:child_process');
 const { utils } = require('ssh2');
 
+const CODICI_FS_TRANSITORI = new Set(['EBUSY', 'EPERM', 'ENOTEMPTY', 'EMFILE', 'EACCES']);
+
+async function eseguiCleanupTunnel({ bridge, temp, tentativi = 5, attesaMs = 50, onWarning } = {}) {
+  const segnala = onWarning || ((msg, err) => console.warn(msg, err?.message || err));
+  if (bridge && typeof bridge.close === 'function') {
+    try { await bridge.close(); }
+    catch (err) { segnala('[SSH nativo] Chiusura del ponte agente non riuscita:', err); }
+  }
+  if (!temp || typeof temp.close !== 'function') return;
+  const maxTentativi = Math.max(1, tentativi);
+  for (let i = 0; i < maxTentativi; i++) {
+    try {
+      await temp.close();
+      return;
+    } catch (err) {
+      if (CODICI_FS_TRANSITORI.has(err?.code) && i + 1 < maxTentativi) {
+        await new Promise((resolve) => setTimeout(resolve, attesaMs * (i + 1)));
+        continue;
+      }
+      // Un errore residuo di rimozione (es. EBUSY/EPERM su Windows) non deve
+      // generare unhandledRejection né bloccare teardownConnection/closeSession.
+      segnala('[SSH nativo] Impossibile rimuovere la directory temporanea SSH:', err);
+      return;
+    }
+  }
+}
+
+function chiudiTunnelNativo({ child, isChildClosed, cleanup, killTimeoutMs = 2000 }) {
+  return new Promise((resolve) => {
+    let terminato = false;
+    let timer;
+    const concludi = () => {
+      if (terminato) return;
+      terminato = true;
+      clearTimeout(timer);
+      Promise.resolve().then(cleanup).then(resolve, () => resolve());
+    };
+    if (!child || isChildClosed()) {
+      concludi();
+      return;
+    }
+    child.once('close', concludi);
+    try { child.kill(); } catch { concludi(); return; }
+    timer = setTimeout(() => {
+      if (!isChildClosed()) {
+        try { child.kill('SIGKILL'); } catch { /* processo già terminato */ }
+      }
+      concludi();
+    }, killTimeoutMs);
+  });
+}
+
 function temporary() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'codedb-ssh-native-'));
   if (path.dirname(root) !== path.resolve(os.tmpdir()) || !path.basename(root).startsWith('codedb-ssh-native-')) throw new Error('Directory temporanea SSH non valida.');
@@ -33,7 +85,7 @@ function temporary() {
     close() {
       // Il percorso proviene da mkdtemp, resta confinato alla directory temporanea.
       if (path.dirname(root) !== path.resolve(os.tmpdir()) || !path.basename(root).startsWith('codedb-ssh-native-')) throw new Error('Directory temporanea SSH non valida.');
-      fs.rmSync(root, { recursive: true, force: true });
+      fs.rmSync(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 30 });
     },
   };
 }
@@ -159,7 +211,7 @@ async function apriTunnelNativo(descriptor, options) {
   const parsedHost = utils.parseKey(hostKey);
   if (parsedHost instanceof Error || !Buffer.isBuffer(hostKey)) throw new Error('Manca la chiave del server SSH verificata.');
   const temp = temporary(); let child, bridge, cleanupPromise, closePromise, childClosed = false, alive = false, lastError = null;
-  const cleanup = () => cleanupPromise ||= (async () => { await bridge?.close(); temp.close(); })();
+  const cleanup = () => cleanupPromise ||= eseguiCleanupTunnel({ bridge, temp });
   try {
     const identityPath = temp.write('identity', descriptor.identity);
     const knownHosts = temp.write('known_hosts', `codedb-pinned ${parsedHost.type} ${hostKey.toString('base64')}\n`);
@@ -218,9 +270,10 @@ async function apriTunnelNativo(descriptor, options) {
       get alive() { return alive; }, get lastError() { return lastError?.message || null; },
       close() {
         if (closePromise) return closePromise;
-        closePromise = new Promise(resolve => {
-          if (!child || childClosed) return cleanup().then(resolve);
-          child.once('close', () => cleanup().then(resolve)); child.kill();
+        closePromise = chiudiTunnelNativo({
+          child,
+          isChildClosed: () => childClosed,
+          cleanup,
         });
         return closePromise;
       },
@@ -232,4 +285,4 @@ async function apriTunnelNativo(descriptor, options) {
   }
 }
 
-module.exports = { apriTunnelNativo, validaIdentitaNativa, rispostaAskpass };
+module.exports = { apriTunnelNativo, validaIdentitaNativa, rispostaAskpass, eseguiCleanupTunnel, chiudiTunnelNativo };

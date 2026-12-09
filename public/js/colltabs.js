@@ -1,5 +1,4 @@
 import { chiediConferma } from './conferma.js';
-'use strict';
 
 import { state } from './state.js';
 import { activeTab, primaDellaChiusura, allaChiusura } from './tabs.js';

@@ -7,7 +7,7 @@ const { dipendenze } = require('./dipendenze');
 function createServer(options = {}) {
   const config = configurazione(options.config);
   const dependencies = dipendenze(config, options.dependencies);
-  const errori = require('./errori').createModule({});
+  const errori = require('./errori').createModule({ config });
   const lock = require('./lock').createModule({});
   const budget = require('./budget').createModule({});
   const trasporto = require('./trasporto').createModule({ config });
@@ -32,7 +32,7 @@ function createServer(options = {}) {
     require('./eventi-monitoraggio').createModule({ audit, errori, connessioni, lock, identita }),
     require('./eventi-mcp').createModule({ mcpControl, mcpSettings, config, identita, vault, trasporto }),
     require('./eventi-dati').createModule({ query, lock, identita, operazioni, audit }),
-    require('./eventi-script').createModule({ lock, query, audit, dependencies, errori }),
+    require('./eventi-script').createModule({ lock, query, audit, dependencies, errori, config }),
     require('./eventi-backup').createModule({ lock, identita, operazioni, audit, errori, config, vault }),
   ];
   const socket = require('./socket').createModule({
