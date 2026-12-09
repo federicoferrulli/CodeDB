@@ -2,12 +2,136 @@
 
 const { randomBytes } = require('node:crypto');
 const { quotaSempre } = require('./identificatori');
+const { isFileIoSql } = require('../auth/capabilities');
 const qid = n => quotaSempre(n, 'mysql');
+
+const IDENT_MYSQL = '(?:`(?:[^`]|``)+`|[A-Za-z_][A-Za-z0-9_$]*)';
+const CLAUSOLE_SHOW_CREATE_SICURE = [
+  /^SRID\s+\d+$/i,
+  /^INVISIBLE$/i,
+  /^(?:NOT\s+)?ENFORCED$/i,
+  /^STORAGE\s+(?:DISK|MEMORY|DEFAULT)$/i,
+  /^COLUMN_FORMAT\s+(?:FIXED|DYNAMIC|DEFAULT)$/i,
+  new RegExp(`^WITH\\s+PARSER\\s+${IDENT_MYSQL}$`, 'i'),
+  new RegExp(`^TABLESPACE\\s+${IDENT_MYSQL}$`, 'i'),
+  /^(?:DEFAULT\s+)?ENCRYPTION\s*=\s*'[YN]'$/i,
+  /^(?:DEFAULT\s+)?(?:CHARACTER\s+SET|CHARSET|COLLATE)\s*=?\s*[A-Za-z0-9_]+(?:\s+COLLATE\s*=?\s*[A-Za-z0-9_]+)?$/i,
+  /^(?:ROW_FORMAT|KEY_BLOCK_SIZE|STATS_PERSISTENT|STATS_AUTO_RECALC|STATS_SAMPLE_PAGES|COMPRESSION|AUTOEXTEND_SIZE|ENGINE_ATTRIBUTE|SECONDARY_ENGINE|SECONDARY_ENGINE_ATTRIBUTE)\s*=\s*(?:'(?:[^'\\]|\\.|'')*'|[A-Za-z0-9_]+)$/i,
+  /^(?:WITH\s+SYSTEM\s+VERSIONING|COMPRESSED)$/i,
+  new RegExp(`^(?:CONSTRAINT\\s+${IDENT_MYSQL}\\s+)?CHECK\\s*\\([\\s\\S]+\\)(?:\\s+(?:NOT\\s+)?ENFORCED)?$`, 'i'),
+  /^PARTITION\s+BY\s+(?:LINEAR\s+)?(?:HASH|KEY|RANGE|LIST)\b[\s\S]+$/i,
+];
+
+// Verifica fuori da stringhe e identificatori quotati che il corpo del commento
+// versionato non contenga `;`, commenti annidati né parentesi sbilanciate.
+function corpoClausolaPulito(body) {
+  let depth = 0;
+  let i = 0;
+  while (i < body.length) {
+    const c = body[i];
+    const next = body[i + 1];
+    if (c === "'" || c === '"' || c === '`') {
+      i++;
+      let closed = false;
+      while (i < body.length) {
+        if (body[i] === '\\' && c !== '`') { i += 2; continue; }
+        if (body[i] === c) {
+          if (body[i + 1] === c) { i += 2; continue; }
+          i++;
+          closed = true;
+          break;
+        }
+        i++;
+      }
+      if (!closed) return false;
+      continue;
+    }
+    if (c === ';') return false;
+    if ((c === '/' && next === '*') || (c === '*' && next === '/')) return false;
+    if (c === '(') depth++;
+    else if (c === ')') {
+      depth--;
+      if (depth < 0) return false;
+    }
+    i++;
+  }
+  return depth === 0;
+}
+
+function clausolaShowCreateSicura(body) {
+  const trimmed = String(body || '').trim();
+  if (!trimmed) return false;
+  if (!corpoClausolaPulito(trimmed)) return false;
+  if (isFileIoSql(trimmed)) return false;
+  return CLAUSOLE_SHOW_CREATE_SICURE.some(re => re.test(trimmed));
+}
+
+/**
+ * Svolge in SQL piano i soli commenti condizionali di metadati standard emessi
+ * da `SHOW CREATE TABLE` su MySQL 5.x/8.x/8.4 e MariaDB (es. `/*!80003 SRID 4326 *\/`,
+ * `/*!80023 INVISIBLE *\/`, `/*!80016 NOT ENFORCED *\/`, `/*!50606 STORAGE MEMORY *\/`,
+ * `/*!50100 WITH PARSER ... *\/`, `/*!50100 PARTITION BY ... *\/`).
+ *
+ * Rispetta rigorosamente stringhe, identificatori quotati e commenti di riga;
+ * qualunque altro commento eseguibile resta intatto, così il confine di fiducia
+ * (`db/artefatti.js`) continua a rifiutare senza eccezioni `/*! ... *\/` arbitrari.
+ */
+function normalizzaCommentiShowCreateMySql(ddl) {
+  const sql = String(ddl == null ? '' : ddl);
+  if (!sql.includes('/*')) return sql;
+  let out = '';
+  let i = 0;
+  while (i < sql.length) {
+    const c = sql[i];
+    const next = sql[i + 1];
+    if (c === "'" || c === '"' || c === '`') {
+      const start = i++;
+      while (i < sql.length) {
+        if (sql[i] === '\\' && c !== '`') { i += 2; continue; }
+        if (sql[i] === c) {
+          if (sql[i + 1] === c) { i += 2; continue; }
+          i++;
+          break;
+        }
+        i++;
+      }
+      out += sql.slice(start, i);
+      continue;
+    }
+    if (c === '#' || (c === '-' && next === '-' && /\s/.test(sql[i + 2] || ' '))) {
+      const start = i;
+      while (i < sql.length && sql[i] !== '\n') i++;
+      out += sql.slice(start, i);
+      continue;
+    }
+    if (c === '/' && next === '*') {
+      const end = sql.indexOf('*/', i + 2);
+      if (end < 0) {
+        out += sql.slice(i);
+        break;
+      }
+      const comment = sql.slice(i, end + 2);
+      const match = /^\/\*(?:M)?!\d{5,6}\s+([\s\S]*?)\s*\*\/$/i.exec(comment);
+      if (match && clausolaShowCreateSicura(match[1])) {
+        out += match[1].trim();
+      } else {
+        out += comment;
+      }
+      i = end + 2;
+      continue;
+    }
+    out += c;
+    i++;
+  }
+  return out;
+}
 
 async function mysqlTableDdl(conn, db, table, pool) {
   const [[row]] = await conn.query(`SHOW CREATE TABLE ${qid(db)}.${qid(table)}`);
   let ddl = row?.['Create Table'];
-  if (!ddl || !/\b(?:enum|set)\([^\n]*\?/i.test(ddl)) return ddl || null;
+  if (!ddl) return null;
+  ddl = normalizzaCommentiShowCreateMySql(ddl);
+  if (!/\b(?:enum|set)\([^\n]*\?/i.test(ddl)) return ddl;
   // Il catalogo MySQL usa utf8mb3 e sostituisce i caratteri fuori BMP con '?'.
   // CTAS conserva i valori ENUM/SET interni: li leggiamo in una tabella TEMPORARY.
   const [columns] = await conn.query(`SELECT COLUMN_NAME AS name, DATA_TYPE AS type, COLUMN_TYPE AS definition
@@ -81,7 +205,7 @@ function tokenDdl(sql) {
 }
 
 function canonicalMySqlTableDdl(ddl, db = null) {
-  const sql = String(ddl || ''), tokens = tokenDdl(sql);
+  const sql = normalizzaCommentiShowCreateMySql(String(ddl || '')), tokens = tokenDdl(sql);
   const positions = new Map(tokens.map((token, index) => [token, index]));
   const word = (token, value) => token && !token.quoted && token.value.toUpperCase() === value;
   const charsetAt = i => {
@@ -125,4 +249,4 @@ function canonicalMySqlTableDdl(ddl, db = null) {
   return require('./schemaObjects').canonicalSqlForDb(normalized, db);
 }
 
-module.exports = { mysqlTableDdl, canonicalMySqlTableDdl };
+module.exports = { mysqlTableDdl, canonicalMySqlTableDdl, normalizzaCommentiShowCreateMySql };

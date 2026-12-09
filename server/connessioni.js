@@ -67,9 +67,14 @@ function createModule({ vault, dependencies, errori, config }) {
         };
         const savedName = String(cfg.saved || '').trim();
         const liveEnv = config?.liveEnv || config?.env;
+        const strictInConfig = String(liveEnv?.CODEDB_SSH_STRICT_HOST_KEY || '').trim().toLowerCase() === 'on';
+        const strictExplicit = !!(config?.explicitEnv && Object.prototype.hasOwnProperty.call(config.explicitEnv, 'CODEDB_SSH_STRICT_HOST_KEY'));
         tunnel = await dependencies.openSshTunnel(effective, target, {
           allowHostAgent: isInstallAdmin(guardCtx?.principal, config?.env),
-          strictHostKey: String(liveEnv?.CODEDB_SSH_STRICT_HOST_KEY || '').trim().toLowerCase() === 'on',
+          // Se attivata da impostazioni live o env di istanza la modalità rigorosa vale sempre;
+          // se disattivata esplicitamente nell'env dell'istanza la si rispetta; altrimenti si
+          // lascia a SshTunnel il controllo dinamico su process.env.CODEDB_SSH_STRICT_HOST_KEY.
+          strictHostKey: strictInConfig ? true : (strictExplicit ? false : undefined),
           // ssh2 chiama questa funzione dentro hostVerifier, prima di inviare le
           // credenziali. Il test e la connessione reale passano entrambi da qui.
           persistNewHostKey: savedName ? (fingerprint) => {

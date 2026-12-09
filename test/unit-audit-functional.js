@@ -568,6 +568,25 @@ async function main() {
     assert.strictEqual(rAutoZero.insertedId, '0', 'inserimento esplicito di 0 in colonna AUTO_INCREMENT resta "0"');
   });
 
+  await prova('PostgreSQL restore selettivo: contieneOid rileva oid diretti, array e compositi, salta solo tabelle senza oid', async () => {
+    const { contieneOid } = require('../backup/lib/restore-postgres');
+    assert.strictEqual(contieneOid(null), false);
+    assert.strictEqual(contieneOid({ kind: 'reg', type: 'regclass' }), false);
+    assert.strictEqual(contieneOid({ kind: 'oid' }), true);
+    assert.strictEqual(contieneOid({ kind: 'array', child: { kind: 'oid' } }), true);
+    assert.strictEqual(contieneOid({ kind: 'array', child: { kind: 'reg', type: 'regtype' } }), false);
+    assert.strictEqual(contieneOid({
+      kind: 'record',
+      names: ['desc', 'nested'],
+      children: [null, { kind: 'array', child: { kind: 'oid' } }],
+    }), true);
+    assert.strictEqual(contieneOid({
+      kind: 'record',
+      names: ['desc', 'rel'],
+      children: [null, { kind: 'reg', type: 'regclass' }],
+    }), false);
+  });
+
   if (falliti) {
     console.error(`\n${falliti} verifiche fallite.`);
     process.exitCode = 1;

@@ -6,13 +6,29 @@
 // Uso: node test/e2e-rbac.js
 
 const { io } = require('socket.io-client');
+const { MongoClient } = require('mongodb');
+const { hashToken } = require('../auth/sessions');
 const {
-  BASE, DATA_DB, CONN_NAME, OTHER_CONN, OWNER, VIEWER,
+  BASE, MONGO_URI, APP_DB, DATA_DB, CONN_NAME, OTHER_CONN, OWNER, VIEWER,
   assert, startRbacServer, stopRbacServer, seedData, cleanupMongo, login,
 } = require('./rbac-harness');
 
-function emit(socket, event, payload) {
-  return new Promise((resolve) => socket.emit(event, payload || {}, resolve));
+function emit(socket, event, payload, timeoutMs = 15000) {
+  return new Promise((resolve, reject) => {
+    if (!socket.connected) return reject(new Error(`Socket disconnesso prima di emettere "${event}".`));
+    let settled = false;
+    const finish = (fn, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      socket.off('disconnect', onDisconnect);
+      fn(value);
+    };
+    const onDisconnect = (reason) => finish(reject, new Error(`Socket disconnesso durante "${event}" (${reason}).`));
+    const timer = setTimeout(() => finish(reject, new Error(`Timeout ack per "${event}" dopo ${timeoutMs} ms.`)), timeoutMs);
+    socket.once('disconnect', onDisconnect);
+    socket.emit(event, payload || {}, (res) => finish(resolve, res));
+  });
 }
 
 // Apre un socket autenticato col token indicato (o senza token).
@@ -175,27 +191,65 @@ function connect(token) {
     }
     assert(respinto, 'dopo la sospensione il token non apre più alcun socket');
 
-    console.log('12. revoca che NON passa da questa istanza: la ri-validazione la coglie');
-    // La chiusura attiva copre le revoche fatte da qui. Una revoca arrivata da
-    // un'altra istanza, dalla CLI o direttamente sul control plane no: la
-    // seconda rete è la ri-validazione periodica del principal, che qui si
-    // simula con /auth/logout (cancella la riga della sessione senza toccare i
-    // socket). Con la finestra dell'harness a 200 ms non serve attendere.
+    console.log('12. logout locale (chiusura immediata) e revoca fuori banda sul control plane (ri-validazione)');
+    // 12a. /auth/logout su questa istanza cancella la sessione E chiude subito
+    // i socket aperti con quel token (chiudiLogin), impedendo anche nuovi handshake.
     await emit(ownerSock, 'users:update', { id: created.user.id, status: 'active' });
+    const loginLogout = await login(VIEWER.email, VIEWER.password);
+    const sockLogout = await connect(loginLogout.token);
+    assert((await emit(sockLogout, 'connections:list')).ok, 'il socket funziona prima del logout');
+    const chiusoAlLogout = new Promise((resolve) => sockLogout.once('disconnect', () => resolve(true)));
+    const risp = await fetch(`${BASE}/auth/logout`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: loginLogout.token }),
+    });
+    assert(risp.ok, 'logout eseguito via HTTP');
+    const logoutDisconnesso = await Promise.race([
+      chiusoAlLogout,
+      new Promise((resolve) => setTimeout(() => resolve(false), 4000)),
+    ]);
+    assert(logoutDisconnesso === true, 'il logout chiude subito il socket associato al token');
+    sockLogout.close();
+    let respintoLogout = false;
+    try {
+      const s = await connect(loginLogout.token);
+      s.close();
+    } catch (err) {
+      respintoLogout = err && err.message === 'auth_required';
+    }
+    assert(respintoLogout, 'dopo il logout il token non apre più alcun socket');
+
+    // 12b. Una revoca arrivata da un'altra istanza, dalla CLI o direttamente sul
+    // control plane non passa dagli handler locali: la seconda rete è la
+    // ri-validazione periodica del principal. Qui cancelliamo direttamente la
+    // sessione in MongoDB senza toccare il socket. Con la finestra dell'harness
+    // a 200 ms non serve attendere.
     const login2 = await login(VIEWER.email, VIEWER.password);
     const sockOrfano = await connect(login2.token);
     const primaOk = await emit(sockOrfano, 'connections:list');
     assert(primaOk.ok, 'il socket funziona finché la sessione esiste');
-    const risp = await fetch(`${BASE}/auth/logout`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token: login2.token }),
-    });
-    assert(risp.ok, 'sessione cancellata nel control plane, senza toccare i socket');
+    const cpClient = new MongoClient(MONGO_URI);
+    await cpClient.connect();
+    let deletedCount = 0;
+    try {
+      const del = await cpClient.db(APP_DB).collection('sessions').deleteOne({ tokenHash: hashToken(login2.token) });
+      deletedCount = del.deletedCount;
+    } finally {
+      await cpClient.close();
+    }
+    assert(deletedCount === 1, 'sessione cancellata direttamente nel control plane, senza toccare i socket');
     await new Promise((r) => setTimeout(r, 300)); // oltre la finestra di ri-validazione
+    assert(sockOrfano.connected, 'il socket resta aperto finché non arriva un nuovo evento');
+    const chiusoDopoRivalida = new Promise((resolve) => sockOrfano.once('disconnect', () => resolve(true)));
     const dopo = await emit(sockOrfano, 'connections:list');
     assert(dopo && dopo.ok === false && /non più valida/.test(dopo.error || ''),
-      `l'evento successivo è rifiutato: ${JSON.stringify(dopo)}`);
+      `l'evento successivo è rifiutato dalla ri-validazione: ${JSON.stringify(dopo)}`);
+    const disconnessoDopoRivalida = await Promise.race([
+      chiusoDopoRivalida,
+      new Promise((resolve) => setTimeout(() => resolve(false), 4000)),
+    ]);
+    assert(disconnessoDopoRivalida === true, 'dopo il rifiuto il server disconnette il socket revocato');
     sockOrfano.close();
 
     console.log('\nTest RBAC completati.');

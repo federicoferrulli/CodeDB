@@ -374,6 +374,136 @@ async function main() {
     assert.ok(ok.some((t) => t.t === 'regex' && t.v.pattern === 'a\\/b' && t.v.flags === 'gi'));
   });
 
+  await prova('MySQL 8.4 SHOW CREATE TABLE: svolge solo metadati standard, preserva letterali e blocca /*! arbitrari', () => {
+    const { normalizzaCommentiShowCreateMySql } = require('../db/mysql-ddl');
+    const { validaDdlCollezione } = require('../db/artefatti');
+
+    const ddl84 = `CREATE TABLE \`tutti\` (
+  \`id\` int NOT NULL,
+  \`g\` point /*!80003 SRID 4326 */ DEFAULT NULL,
+  \`inv\` int DEFAULT NULL /*!80023 INVISIBLE */,
+  \`cf\` int /*!50606 STORAGE MEMORY */ /*!50606 COLUMN_FORMAT FIXED */ DEFAULT NULL,
+  \`lit\` varchar(80) DEFAULT '/*!80003 SRID 4326 */' COMMENT '/*!50100 nota */',
+  PRIMARY KEY (\`id\`),
+  KEY \`idx_inv\` (\`inv\`) /*!80000 INVISIBLE */,
+  FULLTEXT KEY \`ft\` (\`lit\`) /*!50100 WITH PARSER \`ngram\` */,
+  CONSTRAINT \`t_chk_1\` CHECK ((\`id\` > 0)) /*!80016 NOT ENFORCED */
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4
+/*!50100 PARTITION BY RANGE (\`id\`)
+(PARTITION p0 VALUES LESS THAN (10) ENGINE = InnoDB,
+ PARTITION p1 VALUES LESS THAN MAXVALUE ENGINE = InnoDB) */`;
+
+    const norm = normalizzaCommentiShowCreateMySql(ddl84);
+    assert.ok(norm.includes('`g` point SRID 4326 DEFAULT NULL'), norm);
+    assert.ok(norm.includes('`inv` int DEFAULT NULL INVISIBLE'), norm);
+    assert.ok(norm.includes('`cf` int STORAGE MEMORY COLUMN_FORMAT FIXED DEFAULT NULL'), norm);
+    assert.ok(norm.includes("DEFAULT '/*!80003 SRID 4326 */' COMMENT '/*!50100 nota */'"), 'i letterali stringa non vanno mai alterati');
+    assert.ok(norm.includes('WITH PARSER `ngram`'), norm);
+    assert.ok(norm.includes('NOT ENFORCED'), norm);
+    assert.ok(norm.includes('PARTITION BY RANGE (`id`)'), norm);
+    assert.doesNotThrow(() => validaDdlCollezione(norm, { dbType: 'mysql', database: 'shop', collection: 'tutti' }));
+
+    // Commenti eseguibili ostili o arbitrari NON devono MAI essere svolti e devono restare rifiutati in artefatti.js.
+    for (const ostile of [
+      'CREATE TABLE `tutti` (`id` int) /*!50000 DROP TABLE users */',
+      "CREATE TABLE `tutti` (`id` int) /*!80003 SRID 4326; DROP TABLE users */",
+      "CREATE TABLE `tutti` (`id` int) /*!50000 INTO OUTFILE '/tmp/pwn' */",
+      "CREATE TABLE `tutti` (`id` int) /*M!100301 SELECT LOAD_FILE('/etc/passwd') */",
+      'CREATE TABLE `tutti` (`id` int /*! SRID 4326 */)',
+      "CREATE TABLE `tutti` (`id` int) /*!50100 PARTITION BY RANGE (`id`) (PARTITION p0 VALUES LESS THAN (10)); DROP TABLE x */",
+    ]) {
+      const dopo = normalizzaCommentiShowCreateMySql(ostile);
+      assert.strictEqual(dopo, ostile, `commento ostile non deve essere svolto: ${ostile}`);
+      assert.throws(
+        () => validaDdlCollezione(dopo, { dbType: 'mysql', database: 'shop', collection: 'tutti' }),
+        /commenti SQL eseguibili/i,
+        `artefatti.js deve rifiutare: ${ostile}`,
+      );
+    }
+  });
+
+  await prova('SSH strict host key: liveEnv, process.env dinamico e isolamento esplicito di istanza', async () => {
+    const { configurazione } = require('../server/configurazione');
+    const connessioniMod = require('../server/connessioni');
+    const errori = require('../server/errori').createModule({});
+    const prev = process.env.CODEDB_SSH_STRICT_HOST_KEY;
+    delete process.env.CODEDB_SSH_STRICT_HOST_KEY;
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'codedb-ssh-strict-'));
+    try {
+      const seen = [];
+      const mkConn = (envOpt) => {
+        const cfg = configurazione({ rootDir: tmpDir, env: {
+          CODEDB_CONNECTIONS_FILE: path.join(tmpDir, 'connections.ini'),
+          ...envOpt,
+        } });
+        const mod = connessioniMod.createModule({
+          vault: {
+            preserveConnSecrets: (c) => c,
+            connDbType: () => 'mongodb',
+            sshEnabled: () => true,
+          },
+          dependencies: {
+            openSshTunnel: async (_ssh, _target, opts) => {
+              seen.push(opts.strictHostKey);
+              throw new Error('stop-probe');
+            },
+            DbFactory: { defaultPort: () => 27017, getStrategy: () => ({ type: 'mongodb' }) },
+          },
+          errori,
+          config: cfg,
+        });
+        return { cfg, mod };
+      };
+
+      const sampleCfg = { dbType: 'mongodb', host: '127.0.0.1', port: '27017', sshHost: 'bastion', sshUser: 'u', sshPassword: 'p' };
+      const { cfg: dynCfg, mod: dynMod } = mkConn({});
+      // 1. Default senza env esplicito -> undefined (SshTunnel legge process.env live)
+      await assert.rejects(() => dynMod.establishConnection(sampleCfg), /stop-probe/);
+      assert.strictEqual(seen.at(-1), undefined);
+
+      // 2. Attivato a caldo via liveEnv (impostazioni UI) -> strictHostKey: true
+      dynCfg.liveEnv.CODEDB_SSH_STRICT_HOST_KEY = 'on';
+      await assert.rejects(() => dynMod.establishConnection(sampleCfg), /stop-probe/);
+      assert.strictEqual(seen.at(-1), true);
+
+      // 3. Disattivato in liveEnv + attivato su process.env -> undefined (SshTunnel applica strict=true)
+      dynCfg.liveEnv.CODEDB_SSH_STRICT_HOST_KEY = 'off';
+      process.env.CODEDB_SSH_STRICT_HOST_KEY = 'on';
+      await assert.rejects(() => dynMod.establishConnection(sampleCfg), /stop-probe/);
+      assert.strictEqual(seen.at(-1), undefined);
+
+      // 4. Disattivazione esplicita nell'env dell'istanza -> strictHostKey: false
+      const { mod: isoMod } = mkConn({ CODEDB_SSH_STRICT_HOST_KEY: 'off' });
+      await assert.rejects(() => isoMod.establishConnection(sampleCfg), /stop-probe/);
+      assert.strictEqual(seen.at(-1), false);
+    } finally {
+      if (prev === undefined) delete process.env.CODEDB_SSH_STRICT_HOST_KEY;
+      else process.env.CODEDB_SSH_STRICT_HOST_KEY = prev;
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  await prova('Query Engine MongoDB: engine="mongodb" non scala mai a mongosh anche per ROOT_PRINCIPAL', async () => {
+    const { ROOT_PRINCIPAL } = require('../auth/principal');
+    const queryMod = require('../server/query').createModule({
+      config: { env: {}, liveEnv: {} },
+      connessioni: { executeWithReconnect: (_s, fn) => fn(_s.strategy) },
+      dependencies: { DbFactory: { isSqlType: () => false } },
+    });
+    const session = {
+      principal: ROOT_PRINCIPAL,
+      strategy: { type: 'mongodb', uri: 'mongodb://127.0.0.1:27017' },
+    };
+    const { payloadEsecuzione } = require('../db/payloadEsecuzione');
+    for (const code of ['print(require("fs"))', 'print(process.env)']) {
+      await assert.rejects(
+        () => queryMod.executeQueryCode(session, payloadEsecuzione({ db: 'test', engine: 'mongodb', code })),
+        /Nome non definito/i,
+        `engine="mongodb" deve bloccare in sandbox: ${code}`,
+      );
+    }
+  });
+
   if (falliti) {
     console.error(`\n${falliti} test falliti.`);
     process.exitCode = 1;

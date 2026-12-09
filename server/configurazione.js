@@ -6,7 +6,8 @@ const { createAppSettings } = require('./appSettings');
 
 /** Fotografia dell'ambiente: nessuna istanza scrive nella configurazione del processo. */
 function configurazione(options = {}) {
-  const rawEnv = { ...process.env, ...options.env };
+  const explicitEnv = Object.freeze({ ...(options.env || {}) });
+  const rawEnv = { ...process.env, ...explicitEnv };
   const rootDir = path.resolve(options.rootDir || path.join(__dirname, '..'));
   const dataDir = path.resolve(rawEnv.CODEDB_DATA_DIR || rootDir);
   const appSettingsFile = path.resolve(rawEnv.CODEDB_APP_SETTINGS_FILE || path.join(dataDir, 'app-settings.json'));
@@ -54,6 +55,7 @@ function configurazione(options = {}) {
 
   return Object.freeze({
     env,
+    explicitEnv,
     liveEnv,
     rootDir,
     dataDir,

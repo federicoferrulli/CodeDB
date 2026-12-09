@@ -11,8 +11,8 @@ const { createE2eTargetRegistry } = require('./e2e-harness');
 (async () => {
   assert(process.env.EXPORT_MONGO_PORT, 'Indicare la porta del MongoDB usa-e-getta.');
   const uri = 'mongodb://127.0.0.1:' + process.env.EXPORT_MONGO_PORT;
-  const sorgente = { client: new MongoClient(uri), type: 'mongodb' };
-  const destinazione = { client: new MongoClient(uri), type: 'mongodb' };
+  const sorgente = { client: new MongoClient(uri, { directConnection: true }), type: 'mongodb' };
+  const destinazione = { client: new MongoClient(uri, { directConnection: true }), type: 'mongodb' };
   const bersagli = createE2eTargetRegistry({ destructive: true, prefix: 'codedb_diretto' });
   const nome = bersagli.target('origine');
   const da = sorgente.client.db(nome);
@@ -20,6 +20,7 @@ const { createE2eTargetRegistry } = require('./e2e-harness');
   const col = 'prezzi';
   const origine = da.collection(col), arrivo = a.collection(col);
   const zero = { inseriti: 0, mantenuti: 0, aggiornati: 0, sostituiti: 0, collectionCreate: 0, collectionRicreate: 0, visteCreate: 0, visteRicreate: 0 };
+  const completo = (extra = {}) => ({ ...zero, ...extra, snapshotSpezzato: false });
   const piano = async (documenti, collection = 'crea', modalita = 'solo-dati', selezione, db = a.databaseName) =>
     creaPianoExport({ connection: 'locale', catalogo: await leggiCatalogoExport(sorgente, 'mongodb', nome),
       formato: 'mongosh', modalita, selezione, opzioniMongo: { collection, documenti },
@@ -41,25 +42,27 @@ const { createE2eTargetRegistry } = require('./e2e-harness');
     await a.collection('v').drop();
     const passaggi = [];
     assert.deepEqual(await esegui(full, { onProgress: p => { passaggi.push(p); } }),
-      { ...zero, collectionCreate: 1, visteCreate: 1, inseriti: 2 });
+      completo({ collectionCreate: 1, visteCreate: 1, inseriti: 2 }));
     assert.equal(passaggi.at(-1).rows, 2);
     assert.deepEqual(await arrivo.findOne({ _id: id }, { raw: true }), await origine.findOne({ _id: id }, { raw: true }));
     assert.equal(await a.collection('v').countDocuments(), 2);
-    assert.deepEqual(await esegui(full), { ...zero, collectionRicreate: 1, visteRicreate: 1, inseriti: 2 });
+    assert.deepEqual(await esegui(full), completo({ collectionRicreate: 1, visteRicreate: 1, inseriti: 2 }));
     const merge = await piano('aggiorna');
     const sostituzione = await piano('sostituisci');
     const conserva = await piano('mantieni');
     await arrivo.updateOne({ _id: id }, { $set: { locale: 'presente', prezzo: 17 } });
     await arrivo.deleteOne({ _id: 2 });
-    assert.deepEqual(await esegui(conserva), { ...zero, inseriti: 1, mantenuti: 1 });
+    assert.deepEqual(await esegui(conserva), completo({ inseriti: 1, mantenuti: 1 }));
     assert.equal((await arrivo.findOne({ _id: id })).prezzo, 17);
-    assert.deepEqual(await esegui(merge), { ...zero, aggiornati: 1, mantenuti: 1 });
+    assert.deepEqual(await esegui(merge), completo({ aggiornati: 1, mantenuti: 1 }));
     assert.equal((await arrivo.findOne({ _id: id })).locale, 'presente');
-    assert.deepEqual(await esegui(sostituzione), { ...zero, sostituiti: 1, mantenuti: 1 });
+    assert.deepEqual(await esegui(sostituzione), completo({ sostituiti: 1, mantenuti: 1 }));
     assert.equal((await arrivo.findOne({ _id: id })).locale, undefined);
-    assert.deepEqual(await esegui(sostituzione), { ...zero, mantenuti: 2 });
+    assert.deepEqual(await esegui(sostituzione), completo({ mantenuti: 2 }));
+    // Con ordinamento per `_id` (BSON Number < Object), `_id: 2` ('due') entra per
+    // primo e `{ ordine: Long }` ('uno') collide sul secondo documento.
     await arrivo.deleteMany({});
-    await arrivo.insertOne({ _id: 99, codice: 'due' });
+    await arrivo.insertOne({ _id: 99, codice: 'uno' });
     await assert.rejects(esegui(conserva), err => {
       assert.match(err.message, /duplicate key/i); assert.deepEqual(err.risultato, { ...zero, inseriti: 1 }); return true;
     });
@@ -98,7 +101,7 @@ const { createE2eTargetRegistry } = require('./e2e-harness');
     await da.createCollection('misure', { timeseries: { timeField: 'quando' } });
     await da.command({ insert: 'misure', documents: [{ quando: new Date(0), gradi: 7 }] });
     const ts = await piano('inserisci', 'crea', 'personalizzata', { 'collection:misure': { struttura: true, dati: true } });
-    assert.deepEqual(await esegui(ts), { ...zero, collectionCreate: 1, inseriti: 1 });
+    assert.deepEqual(await esegui(ts), completo({ collectionCreate: 1, inseriti: 1 }));
     assert.deepEqual(await a.collection('misure').findOne({}, { raw: true }), await da.collection('misure').findOne({}, { raw: true }));
     const prima = await a.listCollections({ name: col }).next();
     const target = { client: { db: () => Object.create(a, {
