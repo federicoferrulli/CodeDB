@@ -47,7 +47,13 @@ const mutant = process.argv.includes('--mutant');
       } };
       fileTest.query = (await import('/js/query-document.js')).queryDocument();
     });
-    await page.addScriptTag({ path: 'android/app/src/main/assets/download.js' });
+    // Serve download.js sullo stesso origin nel test così rispetta CSP `script-src 'self'`
+    // senza iniettare uno `<script>` inline.
+    await page.route('**/__test__/android-download.js', route => route.fulfill({
+      contentType: 'application/javascript; charset=utf-8',
+      body: fs.readFileSync('android/app/src/main/assets/download.js', 'utf8'),
+    }));
+    await page.addScriptTag({ url: '/__test__/android-download.js' });
     const editor = page.locator('#query-editor-input');
     const salva = async () => {
       await page.locator('#query-editor-more-btn').click();

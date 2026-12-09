@@ -136,7 +136,10 @@ function createMiniDom() {
       this.parentNode = null;
       this.attributes = new Map();
       this.dataset = {};
-      this.style = {};
+      this.style = {
+        setProperty(k, v) { this[k] = String(v); },
+        removeProperty(k) { delete this[k]; },
+      };
       this.classList = new ClassList(this);
       this.listeners = new Map();
       this.disabled = false;
@@ -195,9 +198,8 @@ function createMiniDom() {
         doc.activeElement = doc.body;
       }
       this.children = [];
-      // Supporto parsing minimo per `<i data-lucide="..."></i>`
-      const m = this._innerHTML.match(/<i\b[^>]*data-lucide="([^"]+)"[^>]*>/);
-      if (m) {
+      // Supporto parsing minimo per `<i data-lucide="..."></i>` anche annidato
+      for (const m of this._innerHTML.matchAll(/<i\b[^>]*data-lucide="([^"]+)"[^>]*>/g)) {
         const icon = new MiniElement('i');
         icon.setAttribute('data-lucide', m[1]);
         this.appendChild(icon);
@@ -321,6 +323,7 @@ function createMiniDom() {
       return body.querySelector(sel);
     },
     querySelectorAll: (sel) => body.querySelectorAll(sel),
+    contains: (target) => documentElement.contains(target),
     addEventListener: () => {},
     removeEventListener: () => {},
     dispatchEvent: () => {},
@@ -479,6 +482,7 @@ async function main() {
     'HTMLInputElement', 'HTMLSelectElement', 'HTMLTextAreaElement',
     'HTMLButtonElement', 'HTMLFormElement', 'SVGElement', 'DocumentFragment',
     'MutationObserver', 'ResizeObserver', 'localStorage', 'sessionStorage',
+    'requestAnimationFrame', 'cancelAnimationFrame',
   ];
   const prevGlobals = new Map(globalKeys.map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]));
   let hooksHandle = null;
@@ -503,6 +507,8 @@ async function main() {
   globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
   globalThis.localStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
   globalThis.sessionStorage = { getItem: () => null, setItem: () => {}, removeItem: () => {} };
+  globalThis.requestAnimationFrame = mockWindow.requestAnimationFrame;
+  globalThis.cancelAnimationFrame = mockWindow.cancelAnimationFrame;
 
   // Costruisce il markup di #transfers-tray
   const tray = doc.createElement('aside');
@@ -535,7 +541,10 @@ async function main() {
           return { format: 'module', shortCircuit: true, source: arcStubSource };
         }
         if (hooksActive && url.endsWith('/public/js/dbtree.js')) {
-          return { format: 'module', shortCircuit: true, source: 'export const refreshDbTree = () => {};' };
+          return { format: 'module', shortCircuit: true, source: 'export const refreshDbTree = () => {}; export const collWord = () => "tabella"; export const dbWord = () => "database";' };
+        }
+        if (hooksActive && url.endsWith('/public/js/colltabs.js')) {
+          return { format: 'module', shortCircuit: true, source: 'export const openCollTab = () => {};' };
         }
         return nextLoad(url, context);
       },
@@ -617,6 +626,101 @@ async function main() {
   assert.strictEqual(toggleBtn.getAttribute('aria-expanded'), 'true');
   assert.strictEqual(toggleBtn.querySelector('svg')?.getAttribute('data-lucide'), 'chevron-down',
     'riespandendo, l\'icona Lucide deve tornare chevron-down');
+
+  // Dettagli con snapshotSpezzato: usa icona Lucide alert-triangle (zero emoji) e chiama refreshLucideIcons
+  TR.upsertTransfer({
+    id: 'tr-1',
+    kind: 'export-collection',
+    label: 'Export ordini (CSV)',
+    connection: 'Prod',
+    db: 'negozio',
+    coll: 'ordini',
+    status: 'completato',
+    snapshotSpezzato: true,
+    rows: 1000,
+    totalRows: 1000,
+    bytes: 40000,
+    createdAt: '2026-12-09T10:00:00Z',
+  });
+  const detailsBtn = row1.querySelector('button[data-action="details"]');
+  assert.ok(detailsBtn, 'pulsante Dettagli presente');
+  listEl.dispatchEvent({ type: 'click', target: detailsBtn });
+  const detailsBox = row1.querySelector('.transfer-details');
+  assert.ok(detailsBox && !detailsBox.classList.contains('hidden'), 'dettagli espansi');
+  assert.ok(!/⚠/.test(detailsBox.innerHTML), 'nessun pittogramma ⚠ nei dettagli trasferimento');
+  assert.strictEqual(detailsBox.querySelector('i'), null, 'nessun <i data-lucide> non reso nei dettagli');
+  assert.strictEqual(detailsBox.querySelector('svg')?.getAttribute('data-lucide'), 'alert-triangle',
+    'avviso snapshot spezzato deve usare icona Lucide alert-triangle');
+
+  // Verifica comportamentale di fk-vista.js: chiusura immediata (0ms) con
+  // prefers-reduced-motion: reduce, data-motion="reduced" e transition-duration: 0s.
+  const fkPanel = doc.createElement('aside');
+  fkPanel.id = 'fk-pannello';
+  fkPanel.className = 'hidden';
+  const fkTitle = doc.createElement('span'); fkTitle.id = 'fk-title';
+  const fkOrigine = doc.createElement('span'); fkOrigine.id = 'fk-origine';
+  const fkCerca = doc.createElement('input'); fkCerca.id = 'fk-cerca';
+  const fkUsa = doc.createElement('button'); fkUsa.id = 'fk-usa';
+  const fkNota = doc.createElement('div'); fkNota.id = 'fk-elenco-nota';
+  const fkRiga = doc.createElement('div'); fkRiga.id = 'fk-riga';
+  const fkElenco = doc.createElement('div'); fkElenco.id = 'fk-elenco';
+  for (const n of [fkTitle, fkOrigine, fkCerca, fkUsa, fkNota, fkRiga, fkElenco]) fkPanel.appendChild(n);
+  doc.body.appendChild(fkPanel);
+
+  let fkReducedMedia = false;
+  let fkTransitionDuration = '0.2s';
+  mockWindow.matchMedia = (q) => ({
+    matches: q.includes('prefers-reduced-motion') ? fkReducedMedia : false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  });
+  mockWindow.getComputedStyle = () => ({
+    transitionDuration: fkTransitionDuration,
+    getPropertyValue: () => '',
+  });
+  mockWindow.innerWidth = 1280;
+  mockWindow.innerHeight = 800;
+
+  const FK = await import('../public/js/fk-vista.js');
+  const apriEChiudiFk = () => {
+    FK.apriPannelloFk({
+      relazione: { campo: 'cliente_id', tabella: 'clienti', colonna: 'id', origine: 'vincolo' },
+      valore: null,
+      dbCorrente: 'negozio',
+      tabId: 't1',
+      onScegli: () => {},
+      sorgente: 'test',
+    });
+    assert.strictEqual(fkPanel.classList.contains('hidden'), false, 'FK aperto prima della chiusura');
+    FK.chiudiPannelloFk();
+  };
+
+  // 1) prefers-reduced-motion: reduce -> chiude subito senza attendere transitionend o 400ms
+  fkReducedMedia = true; fkTransitionDuration = '0.2s'; doc.documentElement.dataset.motion = '';
+  apriEChiudiFk();
+  assert.strictEqual(fkPanel.classList.contains('hidden'), true,
+    'fk-vista.js deve aggiungere .hidden subito con prefers-reduced-motion: reduce');
+
+  // 2) data-motion="reduced" -> chiude subito
+  fkReducedMedia = false; fkTransitionDuration = '0.2s'; doc.documentElement.dataset.motion = 'reduced';
+  apriEChiudiFk();
+  assert.strictEqual(fkPanel.classList.contains('hidden'), true,
+    'fk-vista.js deve aggiungere .hidden subito con data-motion="reduced"');
+
+  // 3) transition-duration: 0s -> chiude subito
+  fkReducedMedia = false; fkTransitionDuration = '0s'; delete doc.documentElement.dataset.motion;
+  apriEChiudiFk();
+  assert.strictEqual(fkPanel.classList.contains('hidden'), true,
+    'fk-vista.js deve aggiungere .hidden subito quando transitionDuration è 0s');
+
+  // 4) Animazione attiva (0.2s) -> attende transitionend e nasconde all'evento
+  fkReducedMedia = false; fkTransitionDuration = '0.2s';
+  apriEChiudiFk();
+  assert.strictEqual(fkPanel.classList.contains('hidden'), false,
+    'con transizione attiva fk-vista.js attende la dissolvenza prima di nascondere');
+  fkPanel.dispatchEvent({ type: 'transitionend', target: fkPanel });
+  assert.strictEqual(fkPanel.classList.contains('hidden'), true,
+    'al transitionend fk-vista.js nasconde il pannello');
   } finally {
     hooksActive = false;
     hooksHandle?.deregister?.();
@@ -715,15 +819,15 @@ async function main() {
     '#appset-env-preview deve avere aria-label');
   console.log('  OK   #26: zero dialoghi nidificati, .arc-dialog-shell flex box, tutti i controlli hanno nome accessibile');
 
-  /* --------- #32: reduced-motion 0.001ms, sintassi WCAG, colori cablati ---- */
+  /* --------- #32: reduced-motion 0s + fk-vista immediato, WCAG, colori ---- */
 
   const cleanBase = stripCssComments(baseCss);
   const reducedBlock = cleanBase.match(/@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[\s\S]*?\n\}/);
   assert.ok(reducedBlock, 'blocco prefers-reduced-motion presente in base.css');
-  assert.match(reducedBlock[0], /transition-duration:\s*0\.001ms\s*!important/,
-    'base.css deve usare transition-duration: 0.001ms !important come tokens.css');
-  assert.ok(!/transition-duration:\s*0s\b/.test(reducedBlock[0]),
-    'base.css non deve usare transition-duration: 0s');
+  assert.match(reducedBlock[0], /transition-duration:\s*0s\s*!important/,
+    'base.css deve usare transition-duration: 0s !important così getComputedStyle restituisce 0s');
+  assert.ok(!/transition-duration:\s*0\.001ms\b/.test(reducedBlock[0]),
+    'base.css non deve usare transition-duration: 0.001ms (produce 1e-06s)');
 
   // Contrasti sintassi corretti >= 4.5:1
   assert.ok(contrastRatio(parseColor('var(--json-null)', fullPalettes.dark), parseColor('var(--bg)', fullPalettes.dark)) >= 4.5,
@@ -744,7 +848,7 @@ async function main() {
   assert.ok(!/\.geomap-mirino[^}]*#[0-9a-fA-F]{3,6}/.test(cleanWb), '.geomap-mirino usa token CSS');
   assert.ok(!/#insert-overlay \.insert-modebar \.tab\.active[^}]*rgb/.test(cleanWb),
     '#insert-overlay .insert-modebar .tab.active usa var(--sh-250)');
-  console.log('  OK   #32: base.css 0.001ms, contrasti sintassi >= 4.5:1 e colori cablati residui rimossi');
+  console.log('  OK   #32: base.css transition-duration 0s, chiusura immediata fk-vista, contrasti sintassi >= 4.5:1 e colori cablati rimossi');
 
   console.log('--- Test Audit Design superati ---');
 }

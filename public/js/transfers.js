@@ -147,7 +147,7 @@ export async function syncTransfers() {
 function renderSummaryHtml(job) {
   const parts = [];
   if (job.snapshotSpezzato) {
-    parts.push('<p class="transfer-warning">⚠ Snapshot spezzato dalla pausa: i dati potrebbero riflettere scritture intermedie.</p>');
+    parts.push('<p class="transfer-warning"><i data-lucide="alert-triangle" aria-hidden="true"></i> Snapshot spezzato dalla pausa: i dati potrebbero riflettere scritture intermedie.</p>');
   }
   for (const w of job.warnings || []) {
     if (job.snapshotSpezzato && /snapshot spezzato/i.test(w)) continue;
@@ -453,6 +453,7 @@ function aggiornaRigaTrasferimento(row, job) {
       if (lastDetailsHtml.get(detailsEl) !== html) {
         detailsEl.innerHTML = html;
         lastDetailsHtml.set(detailsEl, html);
+        refreshLucideIcons(detailsEl);
       }
     }
   }

@@ -30,7 +30,7 @@ export function preparaTransizioneAlbero(tree, contesto = '', { selettore = '.no
     const attiva = tree.querySelector(selettore);
     const indicatore = stato.indicatore;
     const posiziona = () => {
-      if (!attiva?.isConnected || !attiva.getClientRects().length || !tree.clientHeight) {
+      if (!attiva?.isConnected || !attiva.getClientRects().length || !tree.clientHeight || attiva.closest('.branch-closing, .section-collapsed')) {
         indicatore.remove(); return null;
       }
       const r = attiva.getBoundingClientRect(), b = tree.getBoundingClientRect();
@@ -151,7 +151,7 @@ export function animaRamoAlbero(sub, apri, { daAltezza = null } = {}) {
       precedente.cancel();
       rami.delete(sub);
     }
-    sub.classList.remove('branch-animating');
+    sub.classList.remove('branch-animating', 'branch-closing');
     sub.classList.toggle('hidden', !apri);
     return;
   }
@@ -174,16 +174,19 @@ export function animaRamoAlbero(sub, apri, { daAltezza = null } = {}) {
     opacitaIniziale = 1;
   }
 
-  if (apri) sub.classList.remove('hidden');
+  if (apri) {
+    sub.classList.remove('hidden', 'branch-closing');
+  }
   const altezzaFinale = apri ? sub.scrollHeight : 0;
 
   if (Math.abs(altezzaIniziale - altezzaFinale) < 1) {
-    sub.classList.remove('branch-animating');
+    sub.classList.remove('branch-animating', 'branch-closing');
     sub.classList.toggle('hidden', !apri);
     return;
   }
 
   sub.classList.add('branch-animating');
+  sub.classList.toggle('branch-closing', !apri);
   const duration = apri ? DURATA_APERTURA : DURATA_CHIUSURA;
   const animazione = sub.animate(
     [
@@ -197,7 +200,7 @@ export function animaRamoAlbero(sub, apri, { daAltezza = null } = {}) {
   animazione.finished.then(() => {
     if (rami.get(sub) !== animazione) return;
     rami.delete(sub);
-    sub.classList.remove('branch-animating');
+    sub.classList.remove('branch-animating', 'branch-closing');
     if (!apri) sub.classList.add('hidden');
     animazione.cancel();
     const tree = sub.closest('#db-tree, #conn-tree');

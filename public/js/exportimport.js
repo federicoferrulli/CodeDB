@@ -39,7 +39,7 @@ function blocchiDiImport(docs, bersaglio) {
   const byteJson = valore => encoder.encode(JSON.stringify(valore)).length;
   // Array vuoto, UUID della ricevuta, eventuale flag di riconnessione e prefisso
   // Engine.IO/Socket.IO con l'identificativo numerico dell'ack.
-  const busta = 20 + byteJson(['collection:import', {
+  const busta = 20 + byteJson(['transfers:collection-import:start', {
     ...bersaglio, docs: [], batchId: '0'.repeat(36), _reconnected: true,
   }]);
   const blocchi = [];
@@ -180,17 +180,28 @@ async function runImport() {
     return;
   }
 
+  const format = isSqlType(importTarget.dbType) ? 'csv' : 'json';
+  let blocchi;
+  try {
+    blocchi = blocchiDiImport(docs, { tabId, db, coll, format });
+  } catch (err) {
+    showError('#import-error', err.message);
+    return;
+  }
+
   const fineCaricamento = iniziaCaricamento($('#import-run'), 'Avvio…');
   try {
-    const res = await emit('transfers:collection-import:start', {
-      tabId,
-      db,
-      coll,
-      docs,
-      format: isSqlType(importTarget.dbType) ? 'csv' : 'json',
-    });
+    for (const blocco of blocchi) {
+      const res = await emit('transfers:collection-import:start', {
+        tabId,
+        db,
+        coll,
+        docs: blocco,
+        format,
+      });
+      if (res?.transfer) upsertTransfer(res.transfer, { showTray: true });
+    }
     closeModal('#import-overlay');
-    if (res?.transfer) upsertTransfer(res.transfer, { showTray: true });
   } catch (err) {
     showError('#import-error', err.message);
   } finally {

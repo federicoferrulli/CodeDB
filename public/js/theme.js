@@ -480,7 +480,7 @@ function suClicElenco(e) {
   scegliTema(carta.dataset.tema, {
     anima: true,
     origine,
-    dopoCambio: (inTransizione) => aggiornaSelezione(!inTransizione),
+    dopoCambio: () => aggiornaSelezione(true),
   });
 }
 

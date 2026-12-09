@@ -16,10 +16,19 @@ function checked(name) { report.checks.push(name); console.log('OK', name); }
   const browser = await chromium.launch();
   try {
     const page = await browser.newPage({ viewport: { width: 1440, height: 960 }, reducedMotion: 'reduce' });
+    // In ambienti offline/container i font Google esterni non sono raggiungibili:
+    // li intercettiamo (a livello contesto) e ignoriamo solo quei due host esterni
+    // mantenendo severo ogni controllo sulle risorse applicative e su altri host.
+    const isExternalFont = url => /^https:\/\/fonts\.(googleapis|gstatic)\.com\//.test(url);
+    await page.context().route(isExternalFont, route => route.fulfill({
+      status: 200,
+      contentType: route.request().url().includes('fonts.googleapis.com') ? 'text/css; charset=utf-8' : 'font/woff2',
+      body: '',
+    }));
     page.on('pageerror', e => report.errors.push(e.message));
     page.on('console', msg => { if (msg.type() === 'error' && !/net::|Failed to load resource/.test(msg.text())) report.errors.push(msg.text()); });
-    page.on('response', r => { if (r.status() >= 400) report.requests.push({ url: r.url(), status: r.status() }); });
-    page.on('requestfailed', r => { if (r.failure()?.errorText !== 'net::ERR_ABORTED') report.requests.push({ url: r.url(), error: r.failure()?.errorText }); });
+    page.on('response', r => { if (r.status() >= 400 && !isExternalFont(r.url())) report.requests.push({ url: r.url(), status: r.status() }); });
+    page.on('requestfailed', r => { if (r.failure()?.errorText !== 'net::ERR_ABORTED' && !isExternalFont(r.url())) report.requests.push({ url: r.url(), error: r.failure()?.errorText }); });
     await page.addInitScript(() => { if (!localStorage.getItem('codedb:tema')) localStorage.setItem('codedb:tema', 'dark'); });
     await page.goto(server.url);
     await page.waitForSelector('html[data-arc-ready="true"]');

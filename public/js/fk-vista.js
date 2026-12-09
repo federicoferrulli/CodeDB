@@ -395,7 +395,8 @@ function collegaSwipeFk(maniglia, pannello) {
     } else {
       // Sotto soglia torna al suo posto, con la transizione riattivata.
       scrivi(0);
-      setTimeout(azzera, 250);
+      if (durataTransizioneMs(pannello) <= 0.1) azzera();
+      else setTimeout(azzera, 250);
     }
   };
   maniglia.addEventListener('pointerup', fine);
@@ -419,6 +420,21 @@ function collegaSwipeFk(maniglia, pannello) {
  */
 function riposizionaPannello(pannello) {
   pannello.style.top = '';
+}
+
+function durataTransizioneMs(el) {
+  if (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return 0;
+  if (document.documentElement?.dataset?.motion === 'reduced') return 0;
+  const raw = window.getComputedStyle?.(el)?.transitionDuration;
+  if (!raw) return 0;
+  let maxMs = 0;
+  for (const parte of String(raw).split(',')) {
+    const s = parte.trim();
+    const val = parseFloat(s);
+    if (!Number.isFinite(val) || val <= 0) continue;
+    maxMs = Math.max(maxMs, s.endsWith('ms') ? val : val * 1000);
+  }
+  return maxMs;
 }
 
 export function chiudiPannelloFk() {
@@ -454,11 +470,18 @@ export function chiudiPannelloFk() {
       pannello.classList.add('hidden');
     }
   };
-  pannello.addEventListener('transitionend', finito, { once: true });
-  // Ripiego se la transizione non parte (prefers-reduced-motion, pannello già
-  // invisibile): senza, resterebbe un pannello trasparente che intercetta i
-  // clic sulla destra della finestra.
-  setTimeout(() => { if (!pannello.classList.contains('aperto')) finito(); }, 400);
+  const durataMs = durataTransizioneMs(pannello);
+  if (durataMs <= 0.1) {
+    // Con movimento ridotto (`prefers-reduced-motion`, `data-motion="reduced"`)
+    // o transizione a 0s il browser non emette `transitionend`: nascondi subito
+    // senza attendere il ripiego da 400ms.
+    finito();
+  } else {
+    pannello.addEventListener('transitionend', finito, { once: true });
+    // Ripiego se la transizione non parte (pannello già invisibile o interrotto):
+    // senza, resterebbe un pannello trasparente che intercetta i clic sulla destra.
+    setTimeout(() => { if (!pannello.classList.contains('aperto')) finito(); }, Math.max(400, Math.ceil(durataMs) + 100));
+  }
 
   if (tornaIndietro && precedente && document.contains(precedente) && precedente.focus) {
     precedente.focus();

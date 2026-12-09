@@ -36,56 +36,11 @@ function schemaGrande() {
   };
 }
 
-/* Paginatore stupido: affetta per cursore. La fusione è del client vero. */
-const PAGER = `{
-  consumati: {},
-  pagina(full, msg) {
-    // Il budget chiesto è un MASSIMO: qui si impongono pagine piccole per
-    // esercitare davvero il giro dei cursori.
-    const taglia = (v, d, tetto) => Math.min(Number.isSafeInteger(v) && v > 0 ? v : d, tetto);
-    const coll = taglia(msg.collectionLimit, 80, 80);
-    const camp = taglia(msg.fieldLimit, 2, 2);
-    const rel = taglia(msg.relationLimit, 100, 100);
-    const daC = Number.isSafeInteger(msg.cursor) && msg.cursor > 0 ? msg.cursor : 0;
-    const daR = Number.isSafeInteger(msg.relationCursor) && msg.relationCursor > 0 ? msg.relationCursor : 0;
-    const fc = (msg.fieldCursors && typeof msg.fieldCursors === 'object') ? msg.fieldCursors : {};
-    const fetta = full.collections.slice(daC, daC + coll).map((c) => {
-      const off = Math.min(Number.isSafeInteger(fc[c.name]) && fc[c.name] > 0 ? fc[c.name] : 0, c.fields.length);
-      const campi = c.fields.slice(off, off + camp);
-      const fine = off + campi.length >= c.fields.length;
-      this.consumati[c.name] = Math.max(this.consumati[c.name] || 0, off + campi.length);
-      return { ...c, fields: campi, fieldsPage: { total: c.fields.length, cursor: off, nextCursor: fine ? null : off + campi.length, omitted: 0, complete: fine } };
-    });
-    const relazioni = full.relations.slice(daR, daR + rel);
-    const fineC = daC + fetta.length >= full.collections.length;
-    const fineR = daR + relazioni.length >= full.relations.length;
-    const pendenti = full.collections.some((c) => (this.consumati[c.name] || 0) < c.fields.length);
-    const avanzoC = fineC ? null : daC + fetta.length;
-    const avanzoR = fineR ? null : daR + relazioni.length;
-    return {
-      collections: fetta,
-      relations: relazioni,
-      schemaPage: {
-        complete: fineC && fineR && !pendenti,
-        cursor: daC, nextCursor: avanzoC, budget: { collections: coll, fields: camp, relations: rel },
-        revisione: 'fissa', revisioneCambiata: false, scadenza: null, campionamento: null,
-        cursori: {
-          collezioni: avanzoC, relazioni: avanzoR,
-          campi: Object.fromEntries(fetta.filter((c) => c.fieldsPage.nextCursor != null).map((c) => [c.name, c.fieldsPage.nextCursor])),
-        },
-        fine: { collezioni: fineC, relazioni: fineR, campi: !pendenti },
-        totals: { collections: full.collections.length, fields: full.collections.length * 5, relations: full.relations.length },
-        omitted: { collections: 0, fields: 0, relations: 0 },
-      },
-    };
-  }
-}`;
-
 async function apriUml(page, server, { db, schema, rispondi, pagine, guastaStorage }) {
   await page.goto(server.url, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('#uml-canvas', { state: 'attached', timeout: 15000 });
   await page.waitForTimeout(500);
-  await page.evaluate(async ({ dbName, schemaJson, pagerSrc, modo, usaPager, guasta }) => {
+  await page.evaluate(async ({ dbName, schemaJson, modo, usaPager, guasta }) => {
     if (guasta) {
       // IndexedDB rotto PRIMA di qualunque apertura, al livello del
       // prototipo (l'istanza `window.indexedDB` è un getter senza setter:
@@ -99,7 +54,50 @@ async function apriUml(page, server, { db, schema, rispondi, pagine, guastaStora
     const { createTab, tabs } = await import('/js/tabs.js');
     window.__richieste = [];
     window.__full = schemaJson ? JSON.parse(schemaJson) : null;
-    window.__pager = usaPager && pagerSrc ? eval(`(${pagerSrc})`) : null;
+    // Paginatore locale senza eval(): rispetta la CSP `script-src 'self'`.
+    window.__pager = usaPager ? {
+      consumati: {},
+      pagina(full, msg) {
+        // Il budget chiesto è un MASSIMO: qui si impongono pagine piccole per
+        // esercitare davvero il giro dei cursori.
+        const taglia = (v, d, tetto) => Math.min(Number.isSafeInteger(v) && v > 0 ? v : d, tetto);
+        const coll = taglia(msg.collectionLimit, 80, 80);
+        const camp = taglia(msg.fieldLimit, 2, 2);
+        const rel = taglia(msg.relationLimit, 100, 100);
+        const daC = Number.isSafeInteger(msg.cursor) && msg.cursor > 0 ? msg.cursor : 0;
+        const daR = Number.isSafeInteger(msg.relationCursor) && msg.relationCursor > 0 ? msg.relationCursor : 0;
+        const fc = (msg.fieldCursors && typeof msg.fieldCursors === 'object') ? msg.fieldCursors : {};
+        const fetta = full.collections.slice(daC, daC + coll).map((c) => {
+          const off = Math.min(Number.isSafeInteger(fc[c.name]) && fc[c.name] > 0 ? fc[c.name] : 0, c.fields.length);
+          const campi = c.fields.slice(off, off + camp);
+          const fine = off + campi.length >= c.fields.length;
+          this.consumati[c.name] = Math.max(this.consumati[c.name] || 0, off + campi.length);
+          return { ...c, fields: campi, fieldsPage: { total: c.fields.length, cursor: off, nextCursor: fine ? null : off + campi.length, omitted: 0, complete: fine } };
+        });
+        const relazioni = full.relations.slice(daR, daR + rel);
+        const fineC = daC + fetta.length >= full.collections.length;
+        const fineR = daR + relazioni.length >= full.relations.length;
+        const pendenti = full.collections.some((c) => (this.consumati[c.name] || 0) < c.fields.length);
+        const avanzoC = fineC ? null : daC + fetta.length;
+        const avanzoR = fineR ? null : daR + relazioni.length;
+        return {
+          collections: fetta,
+          relations: relazioni,
+          schemaPage: {
+            complete: fineC && fineR && !pendenti,
+            cursor: daC, nextCursor: avanzoC, budget: { collections: coll, fields: camp, relations: rel },
+            revisione: 'fissa', revisioneCambiata: false, scadenza: null, campionamento: null,
+            cursori: {
+              collezioni: avanzoC, relazioni: avanzoR,
+              campi: Object.fromEntries(fetta.filter((c) => c.fieldsPage.nextCursor != null).map((c) => [c.name, c.fieldsPage.nextCursor])),
+            },
+            fine: { collezioni: fineC, relazioni: fineR, campi: !pendenti },
+            totals: { collections: full.collections.length, fields: full.collections.length * 5, relations: full.relations.length },
+            omitted: { collections: 0, fields: 0, relations: 0 },
+          },
+        };
+      },
+    } : null;
     window.__attese = [];
     impostaSocket({
       emit: (evento, msg, cb) => {
@@ -140,7 +138,7 @@ async function apriUml(page, server, { db, schema, rispondi, pagine, guastaStora
     const uml = await import('/js/uml.js');
     window.__uml = uml;
     uml.loadUml(true);
-  }, { dbName: db, schemaJson: schema ? JSON.stringify(schema) : null, pagerSrc: PAGER, modo: rispondi || 'pagine', usaPager: pagine === true, guasta: guastaStorage === true });
+  }, { dbName: db, schemaJson: schema ? JSON.stringify(schema) : null, modo: rispondi || 'pagine', usaPager: pagine === true, guasta: guastaStorage === true });
 }
 
 (async () => {

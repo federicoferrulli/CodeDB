@@ -55,7 +55,7 @@ const ok = (cond, etichetta, dettaglio = '') => {
 // data-r/data-c) agganciata a `creaSelezioneCelle`, con METADATI di colonna
 // (tipo dichiarato) — è ciò che manca alla FABBRICA di
 // e2e-selezione-celle-viste.js e che questa prova richiede per forza.
-const FABBRICA = `
+function installaFabbricaNelBrowser() {
   window.__creaGrigliaTipata = async (nome, righe, colonne, metadati) => {
     const { creaSelezioneCelle } = await import('/js/cellselect.js');
     // emit() convalida il tabId contro tabs.list — un id inventato viene
@@ -140,7 +140,7 @@ const FABBRICA = `
     window.confirm = confermaVera;
     Object.defineProperty(navigator, 'clipboard', { configurable: true, value: appuntiVeri });
   };
-`;
+}
 
 (async () => {
   console.log('--- E2E: incolla di celle esatto e atomico (issue 06) ---');
@@ -153,7 +153,7 @@ const FABBRICA = `
     await page.goto(server.url, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#grid', { state: 'attached', timeout: 15000 });
     await page.waitForTimeout(1500);
-    await page.addScriptTag({ content: FABBRICA, type: 'module' });
+    await page.evaluate(installaFabbricaNelBrowser);
     await page.waitForFunction(() => typeof window.__creaGrigliaTipata === 'function');
 
     /* === Parte 1: coercePasted, chiamato direttamente ===================== */

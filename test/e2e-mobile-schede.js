@@ -80,7 +80,7 @@ const mutant = process.argv.includes('--mutant');
         await page.locator('#connect-overlay .arc-dialog-sheet').waitFor({ state: 'detached' });
         await page.locator('#documents-open').tap();
         await page.locator('#conn-settings-btn').tap();
-        await page.getByRole('menuitem', { name: 'Scorciatoie da tastiera', exact: true }).waitFor();
+        await page.getByRole('menuitem', { name: 'Impostazioni', exact: true }).waitFor();
         await page.keyboard.press('Escape');
         await page.setViewportSize({ width: 1440, height: 900 });
         await page.locator('.arc-navigation-sheet').waitFor({ state: 'detached' });

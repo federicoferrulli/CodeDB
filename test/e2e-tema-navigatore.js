@@ -36,16 +36,18 @@ async function fixture(page, width, panel, mutant) {
     window.__labThemeMutationHits = 0;
   }, require('../package.json').version);
   await page.goto(server.url); await page.waitForSelector('html[data-arc-ready="true"]');
-  await page.addScriptTag({ type: 'module', content: `
-    import '/js/main.js';
-    import * as tabs from '/js/tabs.js';
-    import * as socket from '/js/socket.js';
-    import * as bar from '/js/tabbar.js';
-    import * as workspace from '/js/workspace.js';
-    import * as colls from '/js/colltabs.js';
-    import * as manager from '/js/connmanager.js';
+  await page.evaluate(async () => {
+    const [, tabs, socket, bar, workspace, colls, manager] = await Promise.all([
+      import('/js/main.js'),
+      import('/js/tabs.js'),
+      import('/js/socket.js'),
+      import('/js/tabbar.js'),
+      import('/js/workspace.js'),
+      import('/js/colltabs.js'),
+      import('/js/connmanager.js'),
+    ]);
     window.__labModules = { tabs, socket, bar, workspace, colls, manager };
-  ` });
+  });
   await page.waitForFunction(() => !!window.__labModules);
   await page.evaluate(() => {
     const { tabs, socket, bar, workspace, colls, manager } = window.__labModules;
@@ -118,7 +120,15 @@ async function scenario(page, width, panel, close) {
     assert.equal(before.inert, false, '[TEMA-PRECONDIZIONE] navigatore interattivo');
     const entry = { before }; result.cycles.push(entry);
     await page.locator('#conn-settings-btn').click();
-    await page.getByRole('menuitem', { name: 'Tema', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Impostazioni', exact: true }).waitFor({ state: 'visible' });
+    await page.keyboard.press('Escape');
+    // Il menu Strumenti unifica le preferenze in "Impostazioni": per collaudare la
+    // modale #modal-theme sopra il navigatore aperto, ripristiniamo il fuoco su
+    // #conn-settings-btn e attiviamo il comando #btn-theme come fa il menu stesso.
+    await page.evaluate(() => {
+      document.getElementById('conn-settings-btn')?.focus({ preventScroll: true });
+      document.getElementById('btn-theme')?.click();
+    });
     await page.waitForSelector('#modal-theme[data-arc-dialog="open"]');
     entry.during = await snapshot(page, panel);
     assert.equal(await page.locator('#theme-list .tema-choice').count(), 3, '[TEMA-FUNZIONE] temi base disponibili');
@@ -181,6 +191,7 @@ async function run(mutant) {
   fs.mkdirSync(dir, { recursive: true });
   try {
     const built = await require('esbuild').build({ absWorkingDir: repo, entryPoints: ['ui/main.tsx'], outdir: path.join(dir, 'bundle-in-memoria'),
+      nodePaths: process.env.NODE_PATH ? process.env.NODE_PATH.split(path.delimiter).filter(Boolean) : [],
       entryNames: 'ui', write: false, bundle: true, minify: true, format: 'esm', target: ['chrome120', 'firefox120', 'safari17'], jsx: 'automatic', loader: { '.webp': 'dataurl' }, logLevel: 'silent', legalComments: 'none' });
     bundle = Object.fromEntries(built.outputFiles.map(file => [path.basename(file.path), file.text])); report.bundleSha256 = hash(bundle['ui.js']);
     server = await startTestServer({ port: Number(process.env.LAB_TEMA_NAV_PORT || 39372) });

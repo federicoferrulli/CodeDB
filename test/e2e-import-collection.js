@@ -23,15 +23,34 @@ const { startTestServer } = require('./e2e-harness');
       tabs.activeId = tab.id;
       const inviati = window.blocchiImportati = [];
       impostaSocket({ connected: true, on() {}, off() {}, emit(nome, payload, ack) {
-        if (nome === 'collection:import') {
+        if (nome === 'transfers:collection-import:start') {
           inviati.push(payload.docs);
-          ack({ ok: true, status: 'completato', inserted: payload.docs.length, failed: 0 });
+          ack({
+            ok: true,
+            transfer: {
+              id: `tr-imp-${inviati.length}`,
+              kind: 'import-collection',
+              tabId: payload.tabId,
+              db: payload.db,
+              coll: payload.coll,
+              label: `Import in ${payload.coll}`,
+              status: 'completato',
+              rows: payload.docs.length,
+              totalRows: payload.docs.length,
+              bytes: 0,
+              summary: { inserted: payload.docs.length, failed: 0 },
+              createdAt: '2026-12-09T10:00:00Z',
+            },
+          });
+        } else {
+          ack?.({ ok: true });
         }
       } });
       openImportModal('ordine', 'eventi');
       document.querySelector('#import-text').value =
         '[{"ordine":9007199254740993,"dettaglio":[{"n":-9007199254740993}],"canonico":{"$numberLong":"9007199254740995"}}]';
       document.querySelector('#import-run').click();
+      await new Promise(resolve => setTimeout(resolve, 60));
       return inviati;
     });
     assert.equal(invii.length, 1);
@@ -51,7 +70,8 @@ const { startTestServer } = require('./e2e-harness');
       document.querySelector('#import-run').click();
     }, grande);
     await manda(4000000);
-    await page.waitForFunction(() => !document.querySelector('#import-report').classList.contains('hidden'));
+    await page.waitForFunction(() => document.querySelector('#import-overlay').classList.contains('hidden')
+      && !document.querySelector('#transfers-tray').classList.contains('hidden'));
     const misure = await page.evaluate(() => window.blocchiImportati.map(docs => ({
       byte: new TextEncoder().encode(JSON.stringify(docs)).length, indici: docs.map(d => d.i) })));
     assert(misure.every(m => m.byte < 5000000), 'Ogni blocco deve entrare nel trasporto UTF-8');
