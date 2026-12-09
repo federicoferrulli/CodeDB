@@ -49,11 +49,13 @@ function buildUri(cfg) {
 }
 
 function filtroDiLettura(payload, fallback = {}) {
-  const documento = parseDocumentObject(payload.filter, fallback, !payload.shell, 'Filtro MongoDB');
+  // Nessuna promozione incondizionata di _id qui: una collezione può usare _id
+  // stringa di 24 esadecimali. La promozione consapevole dello schema avviene
+  // poi via `promoteFilterObjectIds` usando `isObjectIdField(collection, path)`.
+  const documento = parseDocumentObject(payload.filter, fallback, false, 'Filtro MongoDB');
   const strutturato = normalizzaFiltro(payload.filtro);
   if (!strutturato) return documento;
   const reso = EJSON.deserialize(rendiMongo(strutturato), { relaxed: false });
-  promoteObjectIds(reso);
   const haDocumento = documento && Object.keys(documento).length > 0;
   return haDocumento ? { $and: [documento, reso] } : reso;
 }
@@ -395,8 +397,8 @@ class MongoDbStrategy extends DbStrategy {
   // collection grandi ($limit prima del $match: legge al più i primi
   // OID_PROBE_SAMPLE documenti, mai una scansione completa), con cache TTL
   // così la paginazione non lo ripete a ogni pagina.
-  async isObjectIdField(collection, path) {
-    const key = `${collection.dbName}.${collection.collectionName}.${path}`;
+  async isObjectIdField(collection, path, dbName = '', collName = '') {
+    const key = `${collection.dbName || dbName}.${collection.collectionName || collName}.${path}`;
     const cached = this.oidFieldCache.get(key);
     if (cached && cached.expires > Date.now()) return cached.isOid;
 
@@ -419,16 +421,17 @@ class MongoDbStrategy extends DbStrategy {
   }
 
   // Promozione consapevole del tipo: le stringhe di 24 esadecimali del
-  // filtro diventano ObjectId se il campo confrontato è memorizzato così.
-  async promoteFilterObjectIds(collection, filter) {
+  // filtro (incluso `_id`) diventano ObjectId solo se il campo confrontato
+  // è effettivamente memorizzato come ObjectId nella collezione.
+  async promoteFilterObjectIds(collection, filter, dbName = '', collName = '') {
     if (!isPlainFilterObject(filter)) return;
-    await promoteHexStrings(filter, '', (path) => this.isObjectIdField(collection, path));
+    await promoteHexStrings(filter, '', (path) => this.isObjectIdField(collection, path, dbName, collName));
   }
 
   async collectionFind(db, coll, payload) {
     const client = this.requireClient();
-    const sort = parseDocumentObject(payload.sort, {}, true, 'Ordinamento MongoDB');
-    const projection = parseDocumentObject(payload.projection, {}, true, 'Proiezione MongoDB');
+    const sort = parseDocumentObject(payload.sort, {}, false, 'Ordinamento MongoDB');
+    const projection = parseDocumentObject(payload.projection, {}, false, 'Proiezione MongoDB');
     const cap = DbStrategy.resultCap(payload);
     const limit = cap === Infinity
       ? (payload.limit == null ? Infinity : Math.abs(parseInt(payload.limit, 10) || 0))
@@ -440,8 +443,8 @@ class MongoDbStrategy extends DbStrategy {
       filtroDiLettura(payload, {}),
       await filtroRicercaGlobale(this, collection, db, coll, payload.cercaOvunque)
     );
-    if (!payload.shell) await this.promoteFilterObjectIds(collection, filter);
-    const findOpts = { ...opzioniLettura(parseDocumentObject(payload.options, {}, true, 'Opzioni MongoDB')), projection };
+    if (!payload.shell) await this.promoteFilterObjectIds(collection, filter, db, coll);
+    const findOpts = { ...opzioniLettura(parseDocumentObject(payload.options, {}, false, 'Opzioni MongoDB')), projection };
     // Timeout lato server sulla find: una scansione lenta (es. skip profondo)
     // viene interrotta (MaxTimeMSExpired) invece di tenere la connessione
     // occupata all'infinito. Annullabile anche via killOp sul `comment` (runId).
@@ -546,7 +549,7 @@ class MongoDbStrategy extends DbStrategy {
       await filtroRicercaGlobale(this, collection, db, coll, payload.cercaOvunque)
     );
     const hasFilter = Object.keys(filter).length > 0;
-    if (hasFilter && !payload.shell) await this.promoteFilterObjectIds(collection, filter);
+    if (hasFilter && !payload.shell) await this.promoteFilterObjectIds(collection, filter, db, coll);
     const total = payload.shell || require('./mongoSessioneScript').attiva()
       ? await collection.countDocuments(filter, opzioniDriver(parseQueryObject(payload.options, {}), payload, DbStrategy.countTimeoutMs(this.env)))
       : await this.countWithTimeout(collection, filter, hasFilter);
@@ -680,11 +683,11 @@ class MongoDbStrategy extends DbStrategy {
         filtroDiLettura(payload, {}),
         await filtroRicercaGlobale(this, collection, db, coll, payload.cercaOvunque)
       );
-      const sort = parseDocumentObject(payload.sort, {}, true, 'Ordinamento MongoDB');
-      const projection = parseDocumentObject(payload.projection, {}, true, 'Proiezione MongoDB');
+      const sort = parseDocumentObject(payload.sort, {}, false, 'Ordinamento MongoDB');
+      const projection = parseDocumentObject(payload.projection, {}, false, 'Proiezione MongoDB');
       const limit = Math.min(Math.max(parseInt(payload.limit, 10) || 50, 1), 500);
       const skip = Math.max(parseInt(payload.skip, 10) || 0, 0);
-      if (!payload.shell) await this.promoteFilterObjectIds(collection, filter);
+      if (!payload.shell) await this.promoteFilterObjectIds(collection, filter, db, coll);
       explanation = await collection
         .find(filter, { ...opts, projection })
         .sort(sort)
@@ -705,14 +708,15 @@ class MongoDbStrategy extends DbStrategy {
   // esplicito e resta disattivato quando il chiamante non lo richiede.
   async collectionUpdateMany(db, coll, payload) {
     const client = this.requireClient();
-    const filter = parseQueryObject(payload.filter, null);
+    const filter = parseQueryObject(payload.filter, null, false);
     if (!filter || typeof filter !== 'object' || Array.isArray(filter) || !Object.keys(filter).length) {
       throw new Error('Filtro mancante o vuoto: per un aggiornamento di massa serve un filtro esplicito.');
     }
-    const set = parseQueryObject(payload.set, null);
+    const set = parseQueryObject(payload.set, null, false);
     if (!set || typeof set !== 'object' || Array.isArray(set) || !Object.keys(set).length) {
       throw new Error('Oggetto "set" mancante o vuoto: indica i campi da aggiornare.');
     }
+    await this.promoteFilterObjectIds(client.db(db).collection(coll), filter, db, coll);
     const res = await scritturaVincolata(client, db, coll, payload, this.env, (options, c) => c.updateMany(
       filter,
       { $set: set },
@@ -767,6 +771,7 @@ class MongoDbStrategy extends DbStrategy {
       filtroDiLettura(payload, {}),
       await filtroRicercaGlobale(this, collection, db, coll, payload.cercaOvunque)
     );
+    if (!payload.shell) await this.promoteFilterObjectIds(collection, filter, db, coll);
     const res = await scritturaVincolata(client, db, coll, payload, this.env, (options, c) => c.deleteMany(filter, options));
     return { deleted: res.deletedCount };
   }

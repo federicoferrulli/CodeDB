@@ -237,10 +237,15 @@ export function selectInsertTab(name, sync = true) {
           : sql && /^-?\d/.test(raw) ? raw : leggiJsonEsatto(raw);
         return { field, row, value };
       });
-      for (const row of insertRows) { row.mode = 'omit'; row.modeSelect.value = 'omit'; row.haFkScelto = false; row.input.value = ''; row.input.disabled = row.auto; }
+      for (const row of insertRows) {
+        row.mode = 'omit'; row.modeSelect.value = 'omit'; row.tr.dataset.mode = 'omit';
+        row.haFkScelto = false; row.input.value = ''; row.input.disabled = row.auto;
+        if (row.mapButton) row.mapButton.inert = false;
+      }
       for (const item of assignments) {
         if (!item.row) {
-          item.row = addInsertRow({ name: item.field, nameEditable: true, removable: true, kind: typeof item.value === 'object' ? 'json' : 'text' });
+          const isObj = item.value !== null && typeof item.value === 'object';
+          item.row = addInsertRow({ name: item.field, nameEditable: true, removable: true, kind: isObj ? 'json' : 'text' });
           item.row.nameInput.value = item.field;
         }
         impostaValoreFk(item.row, item.value);
@@ -338,6 +343,7 @@ function impostaValoreFk(row, valore) {
   row.modeSelect.value = row.mode;
   row.tr.dataset.mode = row.mode;
   row.input.disabled = valore === null;
+  if (row.mapButton) row.mapButton.inert = valore === null;
   try {
     row.input.value = row.enumValues ? String(row.enumValues.indexOf(valore)) : row.kind === 'json' && !isSqlType(row.dbType) ? JSON.stringify(valore) : testoPerControllo(row, valore);
   } catch { /* il payload resta esatto anche se la vista è vuota */ }

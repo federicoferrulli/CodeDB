@@ -168,10 +168,14 @@ function normalizzaCondizione(c, i) {
  */
 function rendiSql(filtro, dialetto, da = 1) {
   if (!filtro) return { sql: '', params: [] };
-  const { qid, segnaposto, testoDi, valore } = dialetto || {};
+  const { qid, segnaposto, testoDi, valore, likeOp } = dialetto || {};
   if (typeof qid !== 'function' || typeof segnaposto !== 'function') {
     throw new Error('Dialetto del filtro incompleto: servono qid e segnaposto.');
   }
+  // PostgreSQL usa ILIKE per allineare la ricerca testuale case-insensitive a
+  // MongoDB ($options: 'i') e MySQL (collation _ci); se il dialetto non
+  // dichiara esplicitamente `likeOp`, si riconosce PostgreSQL dai segnaposto `$n`.
+  const operatoreLike = likeOp || (String(segnaposto(1)).startsWith('$') ? 'ILIKE' : 'LIKE');
 
   const params = [];
   const prossimo = () => segnaposto(da + params.length);
@@ -188,21 +192,17 @@ function rendiSql(filtro, dialetto, da = 1) {
     }
 
     if (spec.testuale) {
-      // Il LIKE si compone dal VALORE, non dal testo: i metacaratteri `%` e `_`
-      // vengono neutralizzati, così chi cerca "50%" cerca la stringa "50%" e
-      // non "tutto ciò che inizia per 50".
+      // Il LIKE/ILIKE si compone dal VALORE con escape esplicito '=' (come
+      // `db/ricercaGlobale.js`): evita di dipendere da NO_BACKSLASH_ESCAPES su
+      // MySQL e dalle regole sui backslash del server PostgreSQL.
       const modello = modelloLike(c.operatore, c.valore);
       const s = prossimo();
       params.push(modello);
-      // Nessuna clausola ESCAPE: la barra rovesciata è già il carattere di
-      // escape predefinito del LIKE su ENTRAMBI i motori, e scriverla non
-      // sarebbe innocuo — su MySQL `ESCAPE '\'` è una stringa non terminata,
-      // perché lì la barra rovesciata vale anche dentro i letterali.
-      // La colonna si confronta COME TESTO: su PostgreSQL `intero LIKE testo`
-      // non esiste come operatore e la query fallisce, mentre su MySQL la
-      // conversione e' implicita. La differenza la dichiara il dialetto.
+      // La colonna si confronta COME TESTO su PostgreSQL: `intero ILIKE testo`
+      // non esiste come operatore e la query fallirebbe, mentre su MySQL la
+      // conversione è implicita. La differenza la dichiara il dialetto.
       const espressione = typeof testoDi === 'function' ? testoDi(col) : col;
-      return `${espressione} LIKE ${s}`;
+      return `${espressione} ${operatoreLike} ${s} ESCAPE '='`;
     }
 
     const s = prossimo();
@@ -213,9 +213,9 @@ function rendiSql(filtro, dialetto, da = 1) {
   return { sql: pezzi.join(` ${UNIONI[filtro.unione]} `), params };
 }
 
-/** Neutralizza i metacaratteri di LIKE e compone il modello. */
+/** Neutralizza i metacaratteri di LIKE con escape esplicito '=' e compone il modello. */
 function modelloLike(operatore, valore) {
-  const testo = String(valore == null ? '' : valore).replace(/[\\%_]/g, (ch) => `\\${ch}`);
+  const testo = String(valore == null ? '' : valore).replace(/[=%_]/g, (ch) => `=${ch}`);
   if (operatore === 'iniziaCon') return `${testo}%`;
   if (operatore === 'finisceCon') return `%${testo}`;
   return `%${testo}%`;

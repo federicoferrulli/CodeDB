@@ -271,20 +271,72 @@ function parseConstructor(p, name) {
   switch (name) {
     case 'ObjectId':
     case 'ObjectID': {
-      if (args.length === 0) throw new Error('ObjectId() richiede l\'id esadecimale come argomento.');
+      if (args.length === 0 || args[0] == null) throw new Error('ObjectId() richiede l\'id esadecimale come argomento.');
       return { $oid: String(args[0]) };
     }
     case 'ISODate':
     case 'Date': {
-      const v = args.length ? args[0] : new Date().toISOString();
-      if (typeof v === 'number') return { $date: new Date(v).toISOString() };
-      return { $date: String(v) };
+      if (args.length === 0) return { $date: new Date().toISOString() };
+      if (args.length === 1) {
+        const v = args[0];
+        if (typeof v === 'number') {
+          if (!Number.isFinite(v)) throw new Error(`${name}() non valido: timestamp non finito.`);
+          const d = new Date(v);
+          if (Number.isNaN(d.getTime())) throw new Error(`${name}() non valido: data fuori intervallo.`);
+          return { $date: d.toISOString() };
+        }
+        if (typeof v === 'string') {
+          const d = new Date(v);
+          if (Number.isNaN(d.getTime())) throw new Error(`${name}() non valido: "${v}".`);
+          return { $date: v };
+        }
+        throw new Error(`${name}() richiede una stringa data ISO o un timestamp numerico.`);
+      }
+      if (name === 'ISODate') {
+        throw new Error('ISODate() accetta al massimo un argomento (stringa ISO o timestamp).');
+      }
+      if (args.length > 7 || args.some((a) => typeof a !== 'number' || !Number.isFinite(a))) {
+        throw new Error('Date(anno, mese, ...) accetta da 2 a 7 argomenti numerici finiti.');
+      }
+      const d = new Date(...args);
+      if (Number.isNaN(d.getTime())) throw new Error('Date() non valido: data fuori intervallo.');
+      return { $date: d.toISOString() };
     }
-    case 'NumberLong': return { $numberLong: String(args[0]) };
-    case 'NumberInt': return { $numberInt: String(args[0]) };
-    case 'NumberDecimal': return { $numberDecimal: String(args[0]) };
+    case 'NumberLong': {
+      if (args.length === 0 || args[0] == null || (typeof args[0] !== 'string' && typeof args[0] !== 'number')) {
+        throw new Error('NumberLong() richiede un valore intero come argomento.');
+      }
+      const testo = String(args[0]).trim();
+      if (!/^[+-]?\d+$/.test(testo)) throw new Error(`NumberLong() non valido: "${args[0]}".`);
+      return { $numberLong: testo };
+    }
+    case 'NumberInt': {
+      if (args.length === 0 || args[0] == null || (typeof args[0] !== 'string' && typeof args[0] !== 'number')) {
+        throw new Error('NumberInt() richiede un valore intero come argomento.');
+      }
+      const testo = String(args[0]).trim();
+      if (!/^[+-]?\d+$/.test(testo)) throw new Error(`NumberInt() non valido: "${args[0]}".`);
+      return { $numberInt: testo };
+    }
+    case 'NumberDecimal': {
+      if (args.length === 0 || args[0] == null || (typeof args[0] !== 'string' && typeof args[0] !== 'number')) {
+        throw new Error('NumberDecimal() richiede un valore numerico come argomento.');
+      }
+      const testo = String(args[0]).trim();
+      if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(testo)) {
+        throw new Error(`NumberDecimal() non valido: "${args[0]}".`);
+      }
+      return { $numberDecimal: testo };
+    }
     case 'NumberDouble':
-    case 'Double': return Number(args[0]);
+    case 'Double': {
+      if (args.length === 0 || args[0] == null || (typeof args[0] !== 'string' && typeof args[0] !== 'number')) {
+        throw new Error(`${name}() richiede un valore numerico come argomento.`);
+      }
+      const n = Number(args[0]);
+      if (!Number.isFinite(n)) throw new Error(`${name}() non valido: "${args[0]}".`);
+      return n;
+    }
     case 'UUID':
     case 'BinData':
       throw new Error(`Il costruttore ${name}() non è ancora supportato dal parser shell.`);

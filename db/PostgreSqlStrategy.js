@@ -64,13 +64,14 @@ function qtable(db, table) {
   return quotaQualificato([schemaOf(db), table], 'postgresql');
 }
 
-function whereFromId(id, colonne = []) {
+function whereFromId(id, opzioni = []) {
+  const colonne = Array.isArray(opzioni) ? opzioni : (opzioni && opzioni.colonne) || [];
+  let idx = Array.isArray(opzioni) ? 1 : ((opzioni && opzioni.startIdx) || 1);
   const perNome = new Map(colonne.map((c) => [c.name, c]));
   const cols = Object.keys(id);
   if (!cols.length) throw new Error('Identificatore di riga mancante.');
   const sqlParts = [];
   const params = [];
-  let idx = 1;
   for (const c of cols) {
     const val = valorePostgres(id[c], perNome.get(c));
     if (val === null) {
@@ -464,8 +465,8 @@ class PostgreSqlStrategy extends DbStrategy {
    * identifica fisicamente la riga: si seleziona il primo ctid che corrisponde
    * e si agisce solo su quello.
    */
-  async bersaglioRiga(db, coll, whereSql) {
-    const pk = await this.primaryKey(db, coll);
+  async bersaglioRiga(db, coll, whereSql, pkPrecaricata = null) {
+    const pk = pkPrecaricata || await this.primaryKey(db, coll);
     if (pk.length) return whereSql; // la chiave primaria è già univoca
     // Il ctid è univoco solo nel file della singola partizione.
     return `(tableoid, ctid) = (SELECT tableoid, ctid FROM ${qtable(db, coll)} WHERE ${whereSql} LIMIT 1)`;
@@ -899,7 +900,7 @@ class PostgreSqlStrategy extends DbStrategy {
     catch (err) { throw new Error(ERRORE_SRID, { cause: err }); }
     const perNome = new Map(info.columns.map(c => [c.name, c]));
     const where = this.parseRowId(payload.id, info.columns);
-    const bersaglio = await this.bersaglioRiga(db, coll, where.sql);
+    const pk = await this.primaryKey(db, coll);
     return modificaConSrid({ pool, mysql: false, info, set, table: qtable(db, coll), where, qid }, async (conn, geo) => {
       const { geoNativo } = info;
 
@@ -915,8 +916,11 @@ class PostgreSqlStrategy extends DbStrategy {
       }
       if (!assignments.length) throw new Error('Nessuna modifica da applicare.');
 
-      const whereSql = bersaglio.replace(/\$(\d+)/g, () => `$${idx++}`);
-      params.push(...where.params);
+      // Costruiamo i placeholder della WHERE direttamente dall'indice `idx`:
+      // nessuna regex sull'SQL composto, così nomi quotati tipo `"price$1"` restano intatti.
+      const whereUpdate = this.parseRowId(payload.id, { colonne: info.columns, startIdx: idx });
+      const whereSql = await this.bersaglioRiga(db, coll, whereUpdate.sql, pk);
+      params.push(...whereUpdate.params);
 
       const res = await conn.query(
         `UPDATE ${qtable(db, coll)} SET ${assignments.join(', ')} WHERE ${whereSql}`,

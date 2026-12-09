@@ -1028,7 +1028,14 @@ class MySqlStrategy extends DbStrategy {
       await conn.query('SET SESSION sql_mode = ?', [strict]);
       // I parametri binari restano byte e NO_BACKSLASH_ESCAPES non cambia la quotatura.
       const [res] = await conn.execute(sql, bind.map(b => b.param));
-      return { insertedId: JSON.stringify(res.insertId ?? null) };
+      const autoCol = fields.find(f => f.autoIncrement);
+      const pk = !autoCol ? fields.filter(f => f.key === 'PRI').map(f => f.name) : [];
+      // MySQL restituisce insertId=0 anche senza AUTO_INCREMENT: preferisce l'ID generato, poi la PK inserita, altrimenti null.
+      const haId = res.insertId != null && res.insertId !== 0 && res.insertId !== '0';
+      const idVal = haId ? res.insertId
+        : autoCol && Object.hasOwn(doc, autoCol.name) ? (res.insertId ?? doc[autoCol.name])
+        : pk.length && pk.every(c => Object.hasOwn(doc, c)) ? serializeRow(this.makeId(doc, pk, cols), fields) : null;
+      return { insertedId: JSON.stringify(idVal) };
     } finally {
       if (mode != null) {
         try { await conn.query('SET SESSION sql_mode = ?', [mode]); restored = true; }
@@ -1049,12 +1056,15 @@ class MySqlStrategy extends DbStrategy {
     catch (err) { throw new Error(ERRORE_SRID, { cause: err }); }
     return modificaConSrid({ pool, mysql: true, info, set, table: qtable(db, coll), where, qid }, async (conn, geo) => {
 
+      const haIdReale = info.columns.some(c => c.name === '_id');
       for (const [col, val] of Object.entries(set)) {
+        if (col === '_id' && !haIdReale) continue;
         const b = MySqlStrategy.geoBinding(col, val, geo);
         assignments.push(`${qid(col)} = ${b.sql}`);
         params.push(b.param);
       }
       for (const col of payload.unset || []) {
+        if (col === '_id' && !haIdReale) continue;
         assignments.push(`${qid(col)} = NULL`);
       }
       if (!assignments.length) throw new Error('Nessuna modifica da applicare.');

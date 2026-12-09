@@ -17,11 +17,18 @@ function keyToString(val) {
   if (val === null || val === undefined) return null;
   if (typeof val === 'object') {
     if (val.$oid) return String(val.$oid);
-    if (val.$numberLong) return String(val.$numberLong);
+    if (val.$numberLong != null) return String(val.$numberLong);
+    if (val.$numberDecimal != null) return String(val.$numberDecimal);
+    if (val.$numberInt != null) return String(val.$numberInt);
+    if (val.$numberDouble != null) return String(val.$numberDouble);
     if (val.$date != null) {
-      // $date può essere una stringa ISO oppure { $numberLong: "..." }
+      // $date può essere una stringa ISO oppure { $numberLong: "..." } (epoch ms):
+      // normalizziamo entrambi all'ISO canonico così i due formati coincidono.
       const d = val.$date;
-      return String(d && typeof d === 'object' && d.$numberLong ? d.$numberLong : d);
+      const grezzo = (d && typeof d === 'object' && d.$numberLong != null) ? Number(d.$numberLong) : d;
+      const data = new Date(grezzo);
+      if (!Number.isNaN(data.getTime())) return data.toISOString();
+      return String(d && typeof d === 'object' && d.$numberLong != null ? d.$numberLong : d);
     }
     return JSON.stringify(val);
   }
@@ -127,22 +134,46 @@ class VirtualJoinEngine {
       // in forma EJSON); per le stringhe di 24 esadecimali applica l'euristica
       // hex→ObjectId, utile ai JOIN cross-tipo (stringa su un lato, ObjectId
       // sull'altro).
+      const basePipeline = typeof sourceB.query === 'string' ? JSON.parse(sourceB.query) : sourceB.query || [];
       const oidsOrKeys = keysArray.flatMap((k) => {
         const raw = joinKeys.get(k);
         if (typeof raw === 'string' && /^[0-9a-fA-F]{24}$/.test(raw)) return [raw, { $oid: raw }];
         return [raw];
       });
       const matchPipeline = [
-        ...(typeof sourceB.query === 'string' ? JSON.parse(sourceB.query) : sourceB.query || []),
+        ...basePipeline,
         { $match: { [on.rightKey]: { $in: oidsOrKeys } } },
         { $limit: maxPayloadSize + 1 }
       ];
       rowsB = await leggi(strategyB, sourceB, JSON.stringify(matchPipeline));
+
+      // Fallback mirato ObjectId(A) → Stringa(B): solo per le chiavi {$oid} di A
+      // rimaste senza corrispondenza al primo giro, interroga B con la stringa
+      // esadecimale (senza raddoppiare $in nel caso normale ObjectId→ObjectId).
+      const trovate = new Set(rowsB.map((doc) => keyToString(doc[on.rightKey])).filter((k) => k !== null));
+      const oidMancanti = keysArray.filter((k) => {
+        const raw = joinKeys.get(k);
+        return raw && typeof raw === 'object' && typeof raw.$oid === 'string' && !trovate.has(k);
+      });
+      if (oidMancanti.length) {
+        const restante = maxPayloadSize - rowsB.length;
+        const fallbackPipeline = [
+          ...basePipeline,
+          { $match: { [on.rightKey]: { $in: oidMancanti } } },
+          { $limit: Math.max(0, restante) + 1 }
+        ];
+        const extraB = await leggi(strategyB, sourceB, JSON.stringify(fallbackPipeline));
+        if (rowsB.length + extraB.length > maxPayloadSize) {
+          throw new Error(`Virtual JOIN incompleto: una sorgente supera il budget di ${maxPayloadSize} righe o di byte. Restringi le sorgenti o aumenta il budget.`);
+        }
+        rowsB = rowsB.concat(extraB);
+      }
     } else {
       // Per SQL (MySQL / PostgreSQL): WHERE rightKey IN (...)
       const tableName = sourceB.table || sourceB.collection;
       const parametri = keysArray.map((_, i) => typeB === 'mysql' ? '?' : `$${i + 1}`).join(',');
-      const from = sourceB.query ? `(${String(sourceB.query).trim().replace(/;$/, '')}) AS codedb_join` : qid(typeB, tableName);
+      // A capo prima di `)` così un commento `-- ...` finale in sourceB.query non commenta la chiusura.
+      const from = sourceB.query ? `(${String(sourceB.query).trim().replace(/;$/, '')}\n) AS codedb_join` : qid(typeB, tableName);
       const sql = `SELECT * FROM ${from} WHERE ${qid(typeB, on.rightKey)} IN (${parametri}) LIMIT ${maxPayloadSize + 1}`;
       rowsB = await leggi(strategyB, sourceB, sql, keysArray);
     }
