@@ -88,9 +88,31 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--control-on); }
 .error.arc-inline-alert { padding: 0; background: none; border: 0; }
 
 /* Il portal Arc resta nell'overlay proprietario: identità e contesto dei
-   pannelli originali non cambiano; Radix gestisce focus e stack modale. */
+   pannelli originali non cambiano; Radix gestisce focus e stack modale.
+   `.arc-dialog-shell` ospita `role="dialog"` di Radix: mantiene un box flex
+   reale (evitando `display: contents` che può rimuovere il dialogo
+   dall'accessibility tree) e lascia passare i clic sullo sfondo verso
+   l'overlay così `onPointerDownOutside` continua a funzionare. */
 .arc-dialog-root { display: contents; }
-.arc-dialog-shell, .arc-panel-slot { display: contents; }
+.arc-dialog-shell {
+  display: flex;
+  align-items: inherit;
+  justify-content: center;
+  width: 100%;
+  max-width: 100%;
+  max-height: 100%;
+  min-width: 0;
+  min-height: 0;
+  pointer-events: none;
+}
+.arc-dialog-shell .modal,
+.arc-dialog-shell .palette,
+.arc-dialog-shell #fk-pannello,
+.arc-dialog-shell .ac-flottante,
+.arc-dialog-shell #context-menu {
+  pointer-events: auto;
+}
+.arc-panel-slot { display: contents; }
 .arc-editor-control, .arc-select-field { display: contents; }
 .insert-form [data-arc-component="select"] { width: 100%; min-width: 0; }
 :is(#grid, .pane-grid) td.editing [data-arc-component="select"] { width: 100%; min-width: 0; }
@@ -104,7 +126,8 @@ input[type="checkbox"], input[type="radio"] { accent-color: var(--control-on); }
 .overlay[data-arc-dialog="open"] { pointer-events: auto; }
 .overlay { transition: none; z-index: var(--z-modal); }
 :is(.overlay, .palette-overlay)[data-arc-dialog="closing"] { display: flex !important; pointer-events: none; }
-[data-arc-dialog="closing"] .arc-dialog-shell { pointer-events: none !important; }
+[data-arc-dialog="closing"] .arc-dialog-shell,
+[data-arc-dialog="closing"] .arc-dialog-shell * { pointer-events: none !important; }
 [data-arc-dialog] .modal { animation: none; }
 
 /* Il drawer laterale dello schema conserva la propria direzione anche in uscita. */

@@ -197,6 +197,35 @@ function famigliaStato(prefisso, colore, chiaro) {
 }
 
 /**
+ * Adatta il colore d'accento per uso come TESTO (`--accent-fg`): se l'accento
+ * scelto supera già WCAG AA (>= 4.5:1) sulle superfici di riferimento resta
+ * invariato; altrimenti sposta la luminosità (più chiaro su tema scuro, più
+ * scuro su tema chiaro) fino a raggiungere la soglia senza cambiare tinta.
+ */
+function accentoLeggibile(accent, superfici, chiaro) {
+  const minContrasto = (c) => Math.min(...superfici.map((s) => contrasto(c, s)));
+  if (minContrasto(accent) >= SOGLIA_TESTO) return accent;
+
+  const hsl = versoHsl(accent);
+  const passo = chiaro ? -0.01 : 0.01;
+  let migliore = accent;
+  let migliorRapporto = minContrasto(accent);
+
+  for (let i = 1; i <= 100; i += 1) {
+    const l = limita(hsl.l + passo * i, 0, 1);
+    const candidato = daHsl({ ...hsl, l });
+    const r = minContrasto(candidato);
+    if (r > migliorRapporto) {
+      migliore = candidato;
+      migliorRapporto = r;
+    }
+    if (r >= SOGLIA_TESTO) return candidato;
+    if (l === 0 || l === 1) break;
+  }
+  return migliore;
+}
+
+/**
  * Cuore del modulo: dagli otto colori scelti all'oggetto `{token: valore}` da
  * scrivere nel CSS.
  *
@@ -213,24 +242,31 @@ export function derivaTokens(scelte, base = 'dark') {
   const bg = leggiHex(scelte.bg);
   const fg = leggiHex(scelte.fg);
   const accent = leggiHex(scelte.accent);
+  const v = chiaro ? -1 : 1;                 // verso del "sollevamento"
+  const bgRif = bg || leggiHex(scelteIniziali(base).bg);
+  const bgSurfaceRif = schiarisci(bgRif, v * 0.02);
+  const bgElevatedRif = schiarisci(bgRif, v * 0.05);
 
   /* ── Superfici ──
      Le sei superfici sono scostamenti di luminosità dallo sfondo scelto. Il
-     verso dipende dalla base: su un tema scuro "sollevato" vuol dire più
-     chiaro, su uno chiaro vuol dire più grigio. */
+     verso del sollevamento dipende dalla base: su un tema scuro "sollevato"
+     vuol dire più chiaro, su uno chiaro più grigio. Le cornici/superfici
+     incassate (`--bg-2`, `--bg-1`, `--graph-bg`) si scuriscono invece in
+     entrambi i temi, altrimenti sul bianco verrebbero schiarite a #ffffff. */
   if (bg) {
-    const v = chiaro ? -1 : 1;                 // verso del "sollevamento"
     out['--bg'] = scriviHex(bg);
-    out['--bg-2'] = scriviHex(schiarisci(bg, v * -0.02));
+    out['--bg-2'] = scriviHex(schiarisci(bg, chiaro ? -0.035 : -0.02));
     out['--bg-3'] = scriviHex(schiarisci(bg, v * 0.025));
     out['--bg-4'] = scriviHex(schiarisci(bg, v * 0.06));
-    out['--bg-surface'] = scriviHex(schiarisci(bg, v * 0.02));
-    out['--bg-elevated'] = scriviHex(schiarisci(bg, v * 0.05));
-    out['--bg-1'] = scriviHex(schiarisci(bg, v * -0.015));
+    out['--bg-surface'] = scriviHex(bgSurfaceRif);
+    out['--bg-elevated'] = scriviHex(bgElevatedRif);
+    out['--bg-1'] = scriviHex(schiarisci(bg, chiaro ? -0.03 : -0.015));
+    out['--input-bg'] = out['--bg-surface'];
+    out['--btn-bg'] = out['--bg-surface'];
     out['--tab-merge'] = scriviHex(bg);
-    out['--graph-bg'] = scriviHex(schiarisci(bg, v * -0.015));
-    out['--graph-label-bg'] = rgba(schiarisci(bg, v * 0.05), chiaro ? 0.92 : 0.85);
-    out['--graph-label-fg'] = scriviHex(testoSu(schiarisci(bg, v * 0.05)));
+    out['--graph-bg'] = scriviHex(schiarisci(bg, chiaro ? -0.03 : -0.015));
+    out['--graph-label-bg'] = rgba(bgElevatedRif, chiaro ? 0.92 : 0.85);
+    out['--graph-label-fg'] = scriviHex(testoSu(bgElevatedRif));
     // Nel grafo 3D "spento" vuol dire quasi il fondo: si deriva da lì, non da
     // un grigio fisso che sul tema chiaro sarebbe il colore più scuro in scena.
     const velo = chiaro ? { r: 15, g: 23, b: 42 } : schiarisci(bg, 0.14);
@@ -259,12 +295,14 @@ export function derivaTokens(scelte, base = 'dark') {
     out['--fg-dim'] = scriviHex(schiarisci(fg, verso * 0.20));
     out['--fg-muted'] = scriviHex(schiarisci(fg, verso * 0.38));
     out['--fg-bright'] = scriviHex(schiarisci(fg, verso * -0.10));
+    out['--chart-text'] = out['--fg-dim'];
   }
 
   /* ── Accento e tutto ciò che ne discende ── */
   if (accent) {
+    const accentFg = accentoLeggibile(accent, [bgRif, bgSurfaceRif, bgElevatedRif], chiaro);
     out['--accent'] = scriviHex(accent);
-    out['--accent-fg'] = scriviHex(accent);
+    out['--accent-fg'] = scriviHex(accentFg);
     out['--accent-2'] = scriviHex(schiarisci(accent, -0.08));
     out['--accent-hover'] = scriviHex(schiarisci(accent, chiaro ? 0.08 : 0.10));
     out['--accent-violet'] = scriviHex(accent);

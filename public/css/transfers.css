@@ -5,17 +5,17 @@
 
 .transfers-tray {
   position: fixed;
-  right: 16px;
-  bottom: 16px;
-  width: min(420px, calc(100vw - 32px));
-  max-height: min(460px, 68vh);
+  right: calc(var(--sar, 0px) + var(--space-lg));
+  bottom: calc(var(--area-bottom, 0px) + var(--nav-mobile, 0px) + var(--space-lg));
+  width: min(420px, calc(var(--area-larghezza, 100vw) - 2 * var(--space-lg)));
+  max-height: min(460px, calc(var(--area-altezza, 100dvh) - var(--nav-mobile, 0px) - 2 * var(--space-lg)));
   display: flex;
   flex-direction: column;
   background: var(--surface-raised, var(--bg-elevated));
-  color: var(--text-primary, var(--foreground));
-  border: 1px solid var(--border-default, var(--border));
-  border-radius: var(--radius-panel, 10px);
-  box-shadow: var(--shadow-lg, 0 12px 32px rgba(0, 0, 0, 0.35));
+  color: var(--foreground, var(--fg));
+  border: 1px solid var(--border-2, var(--border));
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-lg);
   z-index: 820;
   overflow: hidden;
   font-size: 13px;
@@ -33,8 +33,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 10px 12px;
+  gap: var(--space-sm);
+  padding: 10px var(--space-md);
   background: var(--surface, var(--bg-surface));
   border-bottom: 1px solid var(--border-subtle, var(--border));
 }
@@ -46,7 +46,7 @@
 .transfers-tray-heading {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-sm);
   min-width: 0;
   font-weight: 600;
 }
@@ -60,7 +60,7 @@
 .transfers-tray-controls {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-2xs);
   flex-shrink: 0;
 }
 
@@ -77,7 +77,7 @@
 
 .transfers-global-fill {
   height: 100%;
-  background: var(--accent, #6366f1);
+  background: var(--accent);
   transition: width 0.2s ease;
 }
 
@@ -87,17 +87,17 @@
 
 .transfers-tray-body {
   overflow-y: auto;
-  padding: 6px;
+  padding: var(--space-xs);
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--space-xs);
 }
 
 .transfer-row {
   background: var(--surface, var(--bg-surface));
   border: 1px solid var(--border-subtle, var(--border));
-  border-radius: 8px;
-  padding: 8px 10px;
+  border-radius: var(--radius-lg);
+  padding: var(--space-sm) 10px;
 }
 
 .transfer-row-main {
@@ -112,9 +112,9 @@
   justify-content: center;
   width: 28px;
   height: 28px;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   background: var(--surface-muted, var(--bg-4));
-  color: var(--accent, #6366f1);
+  color: var(--accent-fg);
   flex-shrink: 0;
   margin-top: 2px;
 }
@@ -128,7 +128,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 6px;
+  gap: var(--space-xs);
 }
 
 .transfer-label {
@@ -141,32 +141,36 @@
 .transfer-badge {
   font-size: 11px;
   font-weight: 500;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background: var(--surface-muted, var(--bg-4));
-  color: var(--text-secondary, var(--muted-foreground));
+  padding: 1px var(--space-xs);
+  border-radius: var(--radius-full);
+  background: var(--bg-2);
+  color: var(--fg-dim);
   flex-shrink: 0;
 }
 
 .transfer-badge.status-in_corso {
-  color: var(--accent, #6366f1);
+  background: var(--accent-soft);
+  color: var(--accent-fg);
 }
 
 .transfer-badge.status-completato {
-  color: var(--status-success, #22c55e);
+  background: var(--status-ok-bg);
+  color: var(--status-ok);
 }
 
 .transfer-badge.status-fallito {
-  color: var(--status-error, #ef4444);
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 
 .transfer-badge.status-in_pausa {
-  color: var(--status-warning, #f59e0b);
+  background: var(--warning-bg);
+  color: var(--warning);
 }
 
 .transfer-meta {
   font-size: 11.5px;
-  color: var(--text-secondary, var(--muted-foreground));
+  color: var(--fg-dim);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -175,29 +179,29 @@
 
 .transfer-progress-track {
   height: 4px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--surface-muted, var(--bg-4));
-  margin: 6px 0 4px;
+  margin: var(--space-xs) 0 var(--space-2xs);
   overflow: hidden;
 }
 
 .transfer-progress-bar {
   height: 100%;
-  background: var(--accent, #6366f1);
-  border-radius: 999px;
+  background: var(--accent);
+  border-radius: var(--radius-full);
   transition: width 0.2s ease;
 }
 
 .transfer-row.status-completato .transfer-progress-bar {
-  background: var(--status-success, #22c55e);
+  background: var(--status-ok);
 }
 
 .transfer-row.status-fallito .transfer-progress-bar {
-  background: var(--status-error, #ef4444);
+  background: var(--danger);
 }
 
 .transfer-row.status-in_pausa .transfer-progress-bar {
-  background: var(--status-warning, #f59e0b);
+  background: var(--warning);
 }
 
 .transfer-progress-track.indeterminate .transfer-progress-bar {
@@ -206,7 +210,7 @@
 
 .transfer-stats {
   font-size: 11.5px;
-  color: var(--text-secondary, var(--muted-foreground));
+  color: var(--fg-dim);
 }
 
 .transfer-actions {
@@ -217,7 +221,7 @@
 }
 
 .btn-icon-sm {
-  padding: 4px;
+  padding: var(--space-2xs);
   min-width: 26px;
   min-height: 26px;
   display: inline-flex;
@@ -226,37 +230,37 @@
 }
 
 .transfer-details {
-  margin-top: 8px;
-  padding-top: 8px;
+  margin-top: var(--space-sm);
+  padding-top: var(--space-sm);
   border-top: 1px solid var(--border-subtle, var(--border));
   font-size: 12px;
 }
 
 .transfer-warning {
-  color: var(--status-warning, #f59e0b);
-  margin: 0 0 6px;
+  color: var(--warning);
+  margin: 0 0 var(--space-xs);
 }
 
 .transfer-error {
-  color: var(--status-error, #ef4444);
-  margin: 0 0 6px;
+  color: var(--danger);
+  margin: 0 0 var(--space-xs);
 }
 
 .transfer-kv {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px 12px;
+  gap: var(--space-2xs) var(--space-md);
   margin: 0;
 }
 
 .transfer-kv div {
   display: flex;
   justify-content: space-between;
-  gap: 6px;
+  gap: var(--space-xs);
 }
 
 .transfer-kv dt {
-  color: var(--text-secondary, var(--muted-foreground));
+  color: var(--fg-dim);
 }
 
 .transfer-kv dd {
@@ -265,13 +269,13 @@
 }
 
 .transfer-errors-list {
-  margin: 6px 0 0;
-  padding-left: 16px;
-  color: var(--status-error, #ef4444);
+  margin: var(--space-xs) 0 0;
+  padding-left: var(--space-lg);
+  color: var(--danger);
 }
 
 .transfer-cleanup-btn {
-  margin-top: 8px;
+  margin-top: var(--space-sm);
 }
 
 @keyframes transfers-indeterminate {
@@ -279,18 +283,38 @@
   100% { transform: translateX(300%); }
 }
 
-@media (min-width: 721px) {
-  body:has(#transfers-tray:not(.hidden)) > #feedback-container {
+/* Su desktop notifiche e toast scorrono a sinistra del pannello trasferimenti. */
+@media (min-width: 901px) {
+  body:has(#transfers-tray:not(.hidden)) > #feedback-container,
+  body:has(#transfers-tray:not(.hidden)) > #toast-container.arc-notifications {
     right: calc(var(--sar, 0px) + 452px);
   }
 }
 
-@media (max-width: 720px) {
+/* Su schermi stretti il pannello resta sopra la bottom nav senza tagliare le notifiche. */
+@media (max-width: 900px) {
   .transfers-tray {
-    right: 8px;
-    left: 8px;
-    bottom: calc(64px + var(--sab, 0px));
+    right: calc(var(--sar, 0px) + var(--space-sm));
+    left: calc(var(--sal, 0px) + var(--space-sm));
+    bottom: calc(var(--area-bottom, 0px) + var(--nav-mobile, 0px) + var(--space-sm));
     width: auto;
-    max-height: 60vh;
+    max-height: min(60dvh, calc(var(--area-altezza, 100dvh) - var(--nav-mobile, 0px) - 2 * var(--space-lg)));
+  }
+
+  body:has(> #feedback-container > .feedback-host) .transfers-tray {
+    bottom: calc(var(--area-bottom, 0px) + var(--nav-mobile, 0px) + var(--altezza-notifiche, 0px) + var(--space-md));
+  }
+}
+
+/* Bersagli touch conformi a --touch-target-min (44x44px). */
+@media (max-width: 900px), (pointer: coarse) {
+  .transfers-tray .btn-icon-sm {
+    min-width: var(--touch-target-min);
+    min-height: var(--touch-target-min);
+    padding: var(--space-sm);
+  }
+
+  .transfers-tray .transfer-actions .btn-sm {
+    min-height: var(--touch-target-min);
   }
 }

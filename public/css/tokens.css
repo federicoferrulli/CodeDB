@@ -340,7 +340,7 @@
   --json-string:  #f1fa8c;
   --json-number:  #bd93f9;
   --json-boolean: #ffb86c;
-  --json-null:    #6272a4;
+  --json-null:    #8496ca;
 
   /* Tipo del valore nelle celle della griglia */
   --val-oid:   #93c5fd;
@@ -378,6 +378,9 @@
      due colori pieni vicini si distinguono male. */
   --geo-handle-outline: #ffffff;
   --geo-handle-selected-outline: #ffffff;
+  /* Mirino centrale dell'editor geografico (workbench.css). */
+  --geo-crosshair-outline: #18202a;
+  --geo-crosshair-snap: #f8cb46;
 
   /* Aloni atmosferici del fondo pagina (base.css). */
   --glow-1: rgba(99, 102, 241, 0.045);
@@ -517,9 +520,9 @@
   /* ── Selezione e hover ── */
   --sel:   rgba(79, 70, 229, 0.13);
   --hover: rgba(15, 23, 42, 0.04);
-  --input-bg: #ffffff;
+  --input-bg: var(--bg-surface);
   --input-border: var(--border-2);
-  --btn-bg: #ffffff;
+  --btn-bg: var(--bg-surface);
   --btn-hover: var(--bg-4);
 
   /* ── Vetro e velo delle modali ── */
@@ -560,10 +563,10 @@
 
   --hl-keyword:  #a626a4;
   --hl-type:     #9a6a00;
-  --hl-function: #4078f2;
+  --hl-function: #2b61d6;
   --hl-string:   #3f7f2f;
   --hl-number:   #986801;
-  --hl-comment:  #8a8f98;
+  --hl-comment:  #606772;
   --hl-key:      #d0332b;
   --hl-operator: #0184bc;
 
@@ -598,6 +601,8 @@
   --graph-label-fg: #1f2937;
   --geo-handle-outline: #1f2937;
   --geo-handle-selected-outline: #1f2937;
+  --geo-crosshair-outline: #18202a;
+  --geo-crosshair-snap: #d97706;
 
   --glow-1: rgba(79, 70, 229, 0.05);
   --glow-2: rgba(139, 92, 246, 0.04);

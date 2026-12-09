@@ -42,7 +42,7 @@
        FORMA: ambiente operativo richiesto da Keus, senza card decorative o layout marketing.
        Direzione vincolata dal brief: nessun sorteggio di concept, seed o comp approvato separatamente. -->
   <!-- ===================== Accesso utente (solo con RBAC attivo) ===================== -->
-  <div id="login-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="login-modal-title">
+  <div id="login-overlay" class="overlay hidden">
     <div class="modal">
       <h2 id="login-modal-title"><i data-lucide="shield-check"></i> Accedi a CodeDB</h2>
       <p class="subtitle">Inserisci le credenziali del tuo account per accedere alle connessioni assegnate.</p>
@@ -59,7 +59,7 @@
               autocomplete="current-password" />
           </label>
         </div>
-        <div id="login-error" class="error hidden"></div>
+        <div id="login-error" class="error hidden" role="alert"></div>
         <div class="modal-actions">
           <button type="submit" class="primary" id="login-submit"><i data-lucide="log-in"></i> Accedi</button>
         </div>
@@ -68,7 +68,7 @@
   </div>
 
   <!-- ===================== Modale Sblocco Vault / Master Password ===================== -->
-  <div id="vault-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="vault-modal-title">
+  <div id="vault-overlay" class="overlay hidden">
     <div class="modal">
       <!-- Due schermate alternative nella stessa modale: sblocco e ripartenza
            da zero. Non convivono — chi ha perso la password non ha più niente
@@ -84,7 +84,7 @@
                 autocomplete="current-password" autofocus />
             </label>
           </div>
-          <div id="vault-error" class="error hidden"></div>
+          <div id="vault-error" class="error hidden" role="alert"></div>
           <div class="modal-actions vault-actions">
             <!-- Via d'uscita da una passphrase dimenticata: senza, la modale
                  chiede l'unica cosa che l'utente non ha e l'app non si apre. -->
@@ -124,8 +124,8 @@
             <input type="checkbox" id="vault-reset-ack" />
             <span>Ho capito che le connessioni salvate verranno eliminate.</span>
           </label>
-          <div id="vault-reset-error" class="error hidden"></div>
-          <div id="vault-reset-success" class="success-box hidden"></div>
+          <div id="vault-reset-error" class="error hidden" role="alert"></div>
+          <div id="vault-reset-success" class="success-box hidden" role="status"></div>
           <!-- Stessa disposizione della schermata di sblocco: la via di ritorno
                a sinistra, l'azione a destra. -->
           <div class="modal-actions vault-actions">
@@ -141,8 +141,7 @@
   </div>
 
   <!-- ======= Cambio della passphrase del vault (menu Impostazioni) ========== -->
-  <div id="passphrase-overlay" class="overlay hidden" role="dialog" aria-modal="true"
-    aria-labelledby="passphrase-modal-title">
+  <div id="passphrase-overlay" class="overlay hidden">
     <div class="modal">
       <h2 id="passphrase-modal-title"><i data-lucide="key-round"></i> Cambia passphrase</h2>
       <p class="subtitle">
@@ -188,7 +187,7 @@
         <!-- Nessun riquadro di successo: a operazione riuscita la modale si
              chiude subito e l'esito (con l'avviso sul prossimo avvio) sta nel
              toast, che sopravvive alla chiusura. -->
-        <div id="passphrase-error" class="error hidden"></div>
+        <div id="passphrase-error" class="error hidden" role="alert"></div>
 
         <div class="modal-actions">
           <button type="button" id="passphrase-cancel" class="ghost">Annulla</button>
@@ -203,8 +202,7 @@
        manleva e le licenze delle dipendenze NON sono scritte nel markup, si
        leggono da MANLEVA.md e dai package.json, così non possono divergere da
        ciò che l'installer mostra e da ciò che è davvero installato. -->
-  <div id="about-overlay" class="overlay hidden" role="dialog" aria-modal="true"
-    aria-label="Informazioni e licenza di CodeDB">
+  <div id="about-overlay" class="overlay hidden">
     <div class="modal about-modal">
       <button type="button" class="onb-chiudi onb-chiudi-modale" id="about-close"
         aria-label="Chiudi">✕</button>
@@ -218,8 +216,7 @@
        diversa e quello delle novità dipende dalla versione installata. Il tour
        guidato e la checklist NON stanno qui: sono elementi flottanti generati
        da codice, posizionati sugli elementi reali dell'interfaccia. -->
-  <div id="onboarding-overlay" class="overlay hidden" role="dialog" aria-modal="true"
-    aria-label="Guida introduttiva a CodeDB">
+  <div id="onboarding-overlay" class="overlay hidden">
     <div class="modal onboarding-modal">
       <button type="button" class="onb-chiudi onb-chiudi-modale" id="onboarding-close"
         aria-label="Chiudi la guida">✕</button>
@@ -228,8 +225,7 @@
   </div>
 
   <!-- ===================== Modale di connessione (Wizard) ===================== -->
-  <div id="connect-overlay" class="overlay hidden" role="dialog" aria-modal="true"
-    aria-labelledby="connect-modal-title">
+  <div id="connect-overlay" class="overlay hidden">
 
     <div class="modal wizard-modal">
       <h2 id="connect-modal-title"><i data-lucide="plug-zap"></i> Connessione Database</h2>
@@ -438,7 +434,7 @@
           <p id="conn-save-status" class="connection-save-status" role="status"></p>
         </div>
 
-        <div id="connect-error" class="error hidden"></div>
+        <div id="connect-error" class="error hidden" role="alert"></div>
         <div id="connect-test-msg" class="success-msg hidden" role="status"></div>
 
         <div class="connect-actions">
@@ -773,7 +769,7 @@
                 </div>
 
                 <div id="filter-lint" class="lint-bar hidden" aria-live="polite"></div>
-                <div id="query-error" class="error hidden"></div>
+                <div id="query-error" class="error hidden" role="alert"></div>
 
                 <!-- Barra contestuale: compare SOLO con una selezione attiva.
                      Prima "Elimina (0)" stava sempre in mezzo ai dati, disabilitata
@@ -799,7 +795,8 @@
                       <span id="cell-info"></span>
                       <span id="loading-info"></span>
                       <button type="button" id="pager-compact" class="pager-compact hidden"
-                        aria-controls="pager" aria-expanded="false" title="Mostra i controlli di paginazione">
+                        aria-controls="pager" aria-expanded="false" aria-label="Mostra i controlli di paginazione"
+                        title="Mostra i controlli di paginazione">
                         <span id="pager-compact-text"></span><i data-lucide="unfold-horizontal" aria-hidden="true"></i>
                       </button>
                     </div>
@@ -811,7 +808,7 @@
                   <div id="pager" class="pager">
                     <nav class="pager-navigation" aria-label="Paginazione dei risultati">
                       <button type="button" id="prev-btn" class="ghost" title="Pagina precedente" aria-label="Pagina precedente"><i data-lucide="chevron-left" aria-hidden="true"></i></button>
-                      <button type="button" id="page-info" class="pager-range" disabled aria-controls="pager"><span class="pager-range-value"><span id="page-info-text"></span><i data-lucide="chevron-up" aria-hidden="true"></i></span><small id="pager-mobile-total" aria-hidden="true"></small></button>
+                      <button type="button" id="page-info" class="pager-range" disabled aria-controls="pager" aria-label="Intervallo di paginazione"><span class="pager-range-value"><span id="page-info-text"></span><i data-lucide="chevron-up" aria-hidden="true"></i></span><small id="pager-mobile-total" aria-hidden="true"></small></button>
                       <button type="button" id="next-btn" class="ghost" title="Pagina successiva" aria-label="Pagina successiva"><i data-lucide="chevron-right" aria-hidden="true"></i></button>
                     </nav>
                     <label class="pager-size"><span>Righe</span>
@@ -1332,10 +1329,10 @@
                         <div class="editor-tools">
                           <input type="file" id="query-open-sql-input" accept=".sql,.js,.mongodb,.json,.mql,.txt,.queries" style="display: none;" />
                           <button id="query-format-btn" class="mini-btn" title="Formatta il codice (Ctrl+Shift+F)"><i data-lucide="sparkles"></i> Formatta</button>
-                          <button id="query-minify-btn" class="mini-btn" title="Minifica: tutto su una riga (Ctrl+Shift+M)"><i data-lucide="minimize-2"></i></button>
+                          <button id="query-minify-btn" class="mini-btn" title="Minifica: tutto su una riga (Ctrl+Shift+M)" aria-label="Minifica query su una riga"><i data-lucide="minimize-2" aria-hidden="true"></i></button>
                           <span class="query-history-wrap toolbar-dropdown-wrap">
                             <button type="button" id="query-editor-more-btn" class="mini-btn dropdown-trigger-btn"
-                              aria-haspopup="true" aria-expanded="false" title="Altre azioni sull'editor">⋯</button>
+                              aria-haspopup="true" aria-expanded="false" aria-label="Altre azioni sull'editor" title="Altre azioni sull'editor">⋯</button>
                             <div id="query-editor-more-menu" class="toolbar-dropdown-menu hidden">
                               <button id="qe-history-btn" class="dropdown-item" type="button"
                                 title="Cronologia delle query eseguite in questa tab"><i data-lucide="history"></i> Cronologia query</button>
@@ -1617,7 +1614,7 @@
           <button type="button" id="insert-json-minify" class="mini-btn"
             title="Tutto su una riga (Ctrl+Shift+M)"><i data-lucide="fold-vertical"></i> Minifica</button>
         </div>
-        <textarea id="insert-json" rows="14" spellcheck="false">{
+        <textarea id="insert-json" rows="14" spellcheck="false" aria-label="Documento JSON da inserire">{
 
 }</textarea>
         <div id="insert-json-lint" class="lint-bar hidden" aria-live="polite"></div>
@@ -1876,9 +1873,9 @@
         <button type="button" id="editdoc-minify" class="mini-btn"
           title="Tutto su una riga (Ctrl+Shift+M)"><i data-lucide="fold-vertical"></i> Minifica</button>
       </div>
-      <textarea id="editdoc-json" rows="16" spellcheck="false"></textarea>
+      <textarea id="editdoc-json" rows="16" spellcheck="false" aria-label="Documento JSON da modificare"></textarea>
       <div id="editdoc-lint" class="lint-bar hidden" aria-live="polite"></div>
-      <div id="editdoc-error" class="error hidden"></div>
+      <div id="editdoc-error" class="error hidden" role="alert"></div>
       <div class="modal-actions">
         <button id="editdoc-cancel" class="ghost">Annulla</button>
         <button id="editdoc-save" class="primary">Salva</button>
@@ -1892,8 +1889,7 @@
        chiamata non apre nulla e il flusso muore in silenzio (nessuna finestra,
        nessun toast, perché l'errore avviene prima di qualsiasi emit). Vedi
        chiediTesto() in js/utils.js. -->
-  <div id="askinput-overlay" class="overlay hidden" role="dialog" aria-modal="true"
-       aria-labelledby="askinput-title">
+  <div id="askinput-overlay" class="overlay hidden">
     <div class="modal"><!-- Contenuto React: ui/prompt.tsx --></div>
   </div>
 
@@ -1912,7 +1908,7 @@
           <input type="text" id="dbcreate-coll" placeholder="collection1" spellcheck="false" autocomplete="off" />
         </label>
       </div>
-      <div id="dbcreate-error" class="error hidden"></div>
+      <div id="dbcreate-error" class="error hidden" role="alert"></div>
       <div class="modal-actions">
         <button id="dbcreate-cancel" class="ghost">Annulla</button>
         <button id="dbcreate-save" class="primary">Crea</button>
@@ -1947,7 +1943,7 @@
         </table>
         <button type="button" id="collcreate-addcol" class="ghost">＋ Aggiungi colonna</button>
       </div>
-      <div id="collcreate-error" class="error hidden"></div>
+      <div id="collcreate-error" class="error hidden" role="alert"></div>
       <div class="modal-actions">
         <button id="collcreate-cancel" class="ghost">Annulla</button>
         <button id="collcreate-save" class="primary">Crea</button>
@@ -2003,7 +1999,7 @@
           <span>Consenti valori NULL<span class="hint">La colonna può rimanere senza valore.</span></span>
         </label>
       </fieldset>
-      <div id="coledit-error" class="error hidden"></div>
+      <div id="coledit-error" class="error hidden" role="alert"></div>
       <div class="modal-actions">
         <button type="button" id="coledit-cancel" class="ghost">Annulla</button>
         <button type="submit" id="coledit-save" class="primary">Aggiungi colonna</button>
@@ -2023,7 +2019,7 @@
         </label>
       </div>
       <p class="hint">Indica la passphrase dell'installazione di <strong>destinazione</strong> per poter importare lì i segreti. Vuota: usa la passphrase di questa installazione.</p>
-      <div id="connexport-error" class="error hidden"></div>
+      <div id="connexport-error" class="error hidden" role="alert"></div>
       <div class="modal-actions">
         <button id="connexport-cancel" class="ghost">Annulla</button>
         <button id="connexport-run" class="primary">Esporta</button>
@@ -2041,7 +2037,7 @@
           <input type="file" id="import-file" />
         </label>
       </div>
-      <textarea id="import-text" rows="12" spellcheck="false" placeholder="…oppure incolla qui il contenuto"></textarea>
+      <textarea id="import-text" rows="12" spellcheck="false" aria-label="Contenuto da importare" placeholder="…oppure incolla qui il contenuto"></textarea>
       <div id="import-progress" class="import-progress hidden">
         <div class="import-progress-track">
           <div id="import-progress-bar" class="import-progress-bar"></div>
@@ -2049,7 +2045,7 @@
         <span id="import-progress-label" class="hint"></span>
       </div>
       <div id="import-report" class="import-report hidden"></div>
-      <div id="import-error" class="error hidden"></div>
+      <div id="import-error" class="error hidden" role="alert"></div>
       <div class="modal-actions">
         <button id="import-cancel" class="ghost">Chiudi</button>
         <button id="import-run" class="primary">Importa</button>
@@ -2095,7 +2091,7 @@
         <span id="dbimport-progress-label" class="hint" role="status"></span>
       </div>
       <div id="dbimport-report" class="dbimport-report hidden" aria-live="polite" aria-atomic="true" tabindex="-1"></div>
-      <div id="dbimport-error" class="error hidden"></div>
+      <div id="dbimport-error" class="error hidden" role="alert"></div>
       <div class="modal-actions">
         <button id="dbimport-new" class="ghost hidden">Nuovo import</button>
         <button id="dbimport-cancel" class="ghost">Chiudi</button>
@@ -2155,7 +2151,7 @@
       <p class="hint" id="dbexport-motore"></p>
       </div>
       <div class="dbimport-report hidden" id="dbexport-esito" role="status" aria-live="polite" tabindex="-1"></div>
-      <div id="dbexport-error" class="error hidden"></div>
+      <div id="dbexport-error" class="error hidden" role="alert"></div>
       <div class="modal-actions">
         <button id="dbexport-cancel" class="ghost">Annulla</button>
         <button id="dbexport-run" class="primary">Esporta</button>
@@ -2213,7 +2209,7 @@
           <span>Valori univoci<span class="hint">Impedisce valori duplicati per i campi dell’indice.</span></span>
         </label>
       </fieldset>
-      <div id="idxcreate-error" class="error hidden"></div>
+      <div id="idxcreate-error" class="error hidden" role="alert"></div>
       <div class="modal-actions">
         <button type="button" id="idxcreate-cancel" class="ghost">Annulla</button>
         <button type="submit" id="idxcreate-save" class="primary">Crea indice</button>
@@ -2226,7 +2222,7 @@
     <div class="modal wide">
       <h2>Diagramma ER (Mermaid)</h2>
       <div class="form-row">
-        <textarea id="mermaid-textarea" class="code-export-textarea" rows="12" spellcheck="false" readonly></textarea>
+        <textarea id="mermaid-textarea" class="code-export-textarea" rows="12" spellcheck="false" readonly aria-label="Codice diagramma Mermaid"></textarea>
       </div>
       <div class="modal-actions">
         <button id="mermaid-modal-close" class="ghost">Chiudi</button>
@@ -2240,7 +2236,7 @@
     <div class="modal wide">
       <h2>Schema DBML (dbdiagram.io)</h2>
       <div class="form-row">
-        <textarea id="dbml-textarea" class="code-export-textarea" rows="12" spellcheck="false" readonly></textarea>
+        <textarea id="dbml-textarea" class="code-export-textarea" rows="12" spellcheck="false" readonly aria-label="Codice schema DBML"></textarea>
       </div>
       <div class="modal-actions">
         <button id="dbml-modal-close" class="ghost">Chiudi</button>
@@ -2254,7 +2250,7 @@
     <div class="modal wide">
       <h2>Schema SQL DDL (CREATE TABLE)</h2>
       <div class="form-row">
-        <textarea id="sql-textarea" class="code-export-textarea" rows="12" spellcheck="false" readonly></textarea>
+        <textarea id="sql-textarea" class="code-export-textarea" rows="12" spellcheck="false" readonly aria-label="Script SQL DDL esportato"></textarea>
       </div>
       <div class="modal-actions">
         <button id="sql-modal-close" class="ghost">Chiudi</button>
@@ -2304,6 +2300,7 @@
       </div>
       <div class="form-row">
         <textarea id="import-schema-textarea" class="code-export-textarea" rows="10"
+          aria-label="Script SQL o DBML dello schema da importare"
           placeholder="Incolla qui lo script SQL o DBML per generare il Grafo 3D..." spellcheck="false"></textarea>
       </div>
       <div class="modal-actions">
@@ -2573,7 +2570,7 @@
        conferma + drop): le due risposte dell'80% dei casi — il database
        d'origine e "senza DROP" — sono già impostate, e restano modificabili
        nello stesso posto in cui si legge la connessione su cui si scriverà. -->
-  <div id="restore-overlay" class="overlay hidden" role="dialog" aria-modal="true" aria-labelledby="restore-title">
+  <div id="restore-overlay" class="overlay hidden">
     <div class="modal">
       <h2 id="restore-title"><i data-lucide="zap"></i> Ripristino del backup</h2>
       <p class="subtitle" id="restore-subtitle"></p>
@@ -2848,16 +2845,16 @@
         <form id="grant-form" class="admin-form-stacked">
           <div class="admin-form-row">
             <div class="form-group flex-1">
-              <label class="form-label">Sottoutente</label>
-              <select id="grant-subject" class="form-control form-control-sm" title="Sottoutente"></select>
+              <label class="form-label" for="grant-subject">Sottoutente</label>
+              <select id="grant-subject" class="form-control form-control-sm" title="Sottoutente" aria-label="Sottoutente"></select>
             </div>
             <div class="form-group flex-1">
-              <label class="form-label">Connessione</label>
-              <select id="grant-conn" class="form-control form-control-sm" title="Connessione salvata"></select>
+              <label class="form-label" for="grant-conn">Connessione</label>
+              <select id="grant-conn" class="form-control form-control-sm" title="Connessione salvata" aria-label="Connessione salvata"></select>
             </div>
             <div class="form-group flex-1">
-              <label class="form-label">Ruolo</label>
-              <select id="grant-role" class="form-control form-control-sm" title="Ruolo"></select>
+              <label class="form-label" for="grant-role">Ruolo</label>
+              <select id="grant-role" class="form-control form-control-sm" title="Ruolo" aria-label="Ruolo"></select>
             </div>
           </div>
 
@@ -2870,7 +2867,7 @@
               <input type="hidden" id="grant-dbs" value="">
             </div>
             <div class="form-group flex-1">
-              <label class="form-label">Collezioni / Tabelle (opzionale):</label>
+              <label class="form-label" for="grant-colls">Collezioni / Tabelle (opzionale):</label>
               <input aria-label="Ambito delle tabelle e collection" type="text" id="grant-colls" class="form-control form-control-sm" placeholder="Es: orders*, users (vuoto = tutte)">
             </div>
           </div>
@@ -2887,11 +2884,11 @@
         <form id="apikey-form" class="admin-form-stacked">
           <div class="admin-form-row">
             <div class="form-group flex-1">
-              <label class="form-label">Soggetto API Key</label>
-              <select id="apikey-subject" class="form-control form-control-sm" title="Soggetto della chiave"></select>
+              <label class="form-label" for="apikey-subject">Soggetto API Key</label>
+              <select id="apikey-subject" class="form-control form-control-sm" title="Soggetto della chiave" aria-label="Soggetto della chiave API"></select>
             </div>
             <div class="form-group flex-2">
-              <label class="form-label">Etichetta client</label>
+              <label class="form-label" for="apikey-label">Etichetta client</label>
               <input aria-label="Nome della chiave API" type="text" id="apikey-label" class="form-control form-control-sm" placeholder="Es. Claude Desktop / MCP Cursor" required>
             </div>
           </div>

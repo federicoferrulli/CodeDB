@@ -373,7 +373,7 @@ function renderSystemPane() {
   const searchBarHtml = `<div class="appset-search-bar">
     <div class="appset-search-wrap">
       <i data-lucide="search" aria-hidden="true"></i>
-      <input id="app-settings-search" type="search" placeholder="Cerca impostazione o variabile CODEDB_…" value="${esc(searchQuery)}" autocomplete="off" spellcheck="false" />
+      <input id="app-settings-search" type="search" aria-label="Cerca impostazione o variabile d'ambiente" placeholder="Cerca impostazione o variabile CODEDB_…" value="${esc(searchQuery)}" autocomplete="off" spellcheck="false" />
       <button type="button" class="appset-search-clear" data-appset-action="clear-search" aria-label="Pulisci ricerca" ${searchQuery ? '' : 'hidden'}><i data-lucide="x" aria-hidden="true"></i></button>
     </div>
     ${query ? `<span class="appset-search-count">${matchingFields.length} ${matchingFields.length === 1 ? 'risultato' : 'risultati'}</span>` : ''}
@@ -405,9 +405,6 @@ function showRestartDialog(restartKeys) {
   const overlay = document.createElement('div');
   overlay.id = 'app-settings-restart-dialog';
   overlay.className = 'overlay hidden';
-  overlay.setAttribute('role', 'dialog');
-  overlay.setAttribute('aria-modal', 'true');
-  overlay.setAttribute('aria-labelledby', 'appset-restart-title');
   overlay.innerHTML = `<div class="modal">
     <h2 id="appset-restart-title"><i data-lucide="rotate-ccw" aria-hidden="true"></i> Riavvio richiesto</h2>
     <p>Le impostazioni sono state salvate. Per rendere attive le seguenti modifiche strutturali è necessario riavviare CodeDB:</p>
@@ -438,16 +435,13 @@ async function openExportEnvDialog() {
   const overlay = document.createElement('div');
   overlay.id = 'app-settings-env-dialog';
   overlay.className = 'overlay hidden';
-  overlay.setAttribute('role', 'dialog');
-  overlay.setAttribute('aria-modal', 'true');
-  overlay.setAttribute('aria-labelledby', 'appset-env-title');
   const hasContent = Boolean(res.content && res.count > 0);
   overlay.innerHTML = `<div class="modal appset-env-modal">
     <h2 id="appset-env-title"><i data-lucide="file-code-2" aria-hidden="true"></i> Esporta configurazione .env</h2>
     <p class="subtitle">${hasContent
       ? `${res.count} ${res.count === 1 ? 'impostazione diversa' : 'impostazioni diverse'} dai valori predefiniti. I segreti sono sostituiti da segnaposto.`
       : 'Tutte le impostazioni corrispondono ai valori predefiniti: non ci sono override da esportare.'}</p>
-    ${hasContent ? `<textarea id="appset-env-preview" readonly spellcheck="false"></textarea>` : ''}
+    ${hasContent ? `<textarea id="appset-env-preview" readonly spellcheck="false" aria-label="Anteprima configurazione .env"></textarea>` : ''}
     <div class="modal-actions">
       <button type="button" class="ghost" id="appset-env-close">Chiudi</button>
       ${hasContent ? '<button type="button" id="appset-env-copy"><i data-lucide="copy" aria-hidden="true"></i> Copia</button><button type="button" class="primary" id="appset-env-download"><i data-lucide="download" aria-hidden="true"></i> Scarica .env</button>' : ''}

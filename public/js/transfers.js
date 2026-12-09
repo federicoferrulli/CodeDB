@@ -22,6 +22,7 @@ import {
 const transfers = new Map();
 const expandedDetails = new Set();
 const notifiedTerminal = new Set();
+const lastDetailsHtml = new WeakMap();
 let collapsed = false;
 let initialized = false;
 
@@ -181,7 +182,129 @@ function renderSummaryHtml(job) {
   return parts.join('') || '<p class="hint">Nessun dettaglio aggiuntivo.</p>';
 }
 
-function renderRow(job) {
+/**
+ * Aggiorna un'icona Lucide su un contenitore (bottone o badge): dopo la prima
+ * esecuzione `lucide.createIcons()` sostituisce `<i>` con `<svg>`, quindi
+ * modificare `querySelector('i')` non ha più effetto. Rigenera il segnaposto
+ * solo quando il nome dell'icona cambia davvero, preservando il resto del DOM.
+ */
+function impostaIconaLucide(container, iconName) {
+  if (!container) return;
+  if (container.dataset.lucideIcon === iconName && container.querySelector('svg, i')) return;
+  container.dataset.lucideIcon = iconName;
+  container.innerHTML = `<i data-lucide="${esc(iconName)}" aria-hidden="true"></i>`;
+  refreshLucideIcons(container);
+}
+
+function impostaBottoneAzione(container, action, id, {
+  visibile,
+  className,
+  testo,
+  icona,
+  title,
+  ariaLabel,
+  disabled = false,
+  ariaExpanded = null,
+}) {
+  let btn = container.querySelector(`button[data-action="${action}"]`);
+  if (!visibile) {
+    if (btn) btn.remove();
+    return null;
+  }
+  if (!btn) {
+    btn = document.createElement('button');
+    btn.type = 'button';
+    btn.dataset.action = action;
+    btn.dataset.id = id;
+    container.appendChild(btn);
+  } else if (btn.dataset.id !== id) {
+    btn.dataset.id = id;
+  }
+  if (btn.className !== className) btn.className = className;
+  if (btn.disabled !== Boolean(disabled)) btn.disabled = Boolean(disabled);
+  if (title != null && btn.title !== title) btn.title = title;
+  if (ariaLabel != null) {
+    if (btn.getAttribute('aria-label') !== ariaLabel) btn.setAttribute('aria-label', ariaLabel);
+  } else if (btn.hasAttribute('aria-label')) {
+    btn.removeAttribute('aria-label');
+  }
+  if (ariaExpanded !== null) {
+    const val = String(Boolean(ariaExpanded));
+    if (btn.getAttribute('aria-expanded') !== val) btn.setAttribute('aria-expanded', val);
+  }
+  if (icona) {
+    impostaIconaLucide(btn, icona);
+  } else if (testo != null && btn.textContent !== testo) {
+    btn.textContent = testo;
+  }
+  return btn;
+}
+
+function creaRigaTrasferimento(job) {
+  const article = document.createElement('article');
+  article.className = `transfer-row status-${job.status}`;
+  article.dataset.transferId = job.id;
+  article.dataset.status = job.status;
+
+  const main = document.createElement('div');
+  main.className = 'transfer-row-main';
+
+  const iconWrap = document.createElement('span');
+  iconWrap.className = 'transfer-icon';
+  iconWrap.setAttribute('aria-hidden', 'true');
+
+  const info = document.createElement('div');
+  info.className = 'transfer-info';
+
+  const titleLine = document.createElement('div');
+  titleLine.className = 'transfer-title-line';
+
+  const label = document.createElement('strong');
+  label.className = 'transfer-label';
+
+  const badge = document.createElement('span');
+  badge.className = `transfer-badge status-${job.status}`;
+
+  titleLine.appendChild(label);
+  titleLine.appendChild(badge);
+
+  const meta = document.createElement('div');
+  meta.className = 'transfer-meta';
+
+  const track = document.createElement('div');
+  track.className = 'transfer-progress-track';
+  track.setAttribute('role', 'progressbar');
+  track.setAttribute('aria-valuemin', '0');
+  track.setAttribute('aria-valuemax', '100');
+
+  const bar = document.createElement('div');
+  bar.className = 'transfer-progress-bar';
+  track.appendChild(bar);
+
+  const stats = document.createElement('div');
+  stats.className = 'transfer-stats hidden';
+
+  info.appendChild(titleLine);
+  info.appendChild(meta);
+  info.appendChild(track);
+  info.appendChild(stats);
+
+  const actions = document.createElement('div');
+  actions.className = 'transfer-actions';
+
+  main.appendChild(iconWrap);
+  main.appendChild(info);
+  main.appendChild(actions);
+
+  const details = document.createElement('div');
+  details.className = 'transfer-details hidden';
+
+  article.appendChild(main);
+  article.appendChild(details);
+  return article;
+}
+
+function aggiornaRigaTrasferimento(row, job) {
   const pct = transferPercent(job);
   const indeterminate = job.status === 'in_corso' && pct == null;
   const speed = formatSpeed(job);
@@ -190,7 +313,50 @@ function renderRow(job) {
     ? 'arrow-left-right'
     : (job.kind.startsWith('export') ? 'download' : 'upload');
 
-  const metaBits = [job.connection, job.db, job.coll].filter(Boolean).map(esc).join(' · ');
+  if (row.dataset.status !== job.status) {
+    row.className = `transfer-row status-${job.status}`;
+    row.dataset.status = job.status;
+  }
+
+  const iconWrap = row.querySelector('.transfer-icon');
+  impostaIconaLucide(iconWrap, iconName);
+
+  const labelEl = row.querySelector('.transfer-label');
+  const labelText = job.label || 'Trasferimento';
+  if (labelEl && labelEl.textContent !== labelText) labelEl.textContent = labelText;
+
+  const badgeEl = row.querySelector('.transfer-badge');
+  const badgeText = statusLabel(job);
+  const badgeClass = `transfer-badge status-${job.status}`;
+  if (badgeEl) {
+    if (badgeEl.className !== badgeClass) badgeEl.className = badgeClass;
+    if (badgeEl.textContent !== badgeText) badgeEl.textContent = badgeText;
+  }
+
+  const metaEl = row.querySelector('.transfer-meta');
+  const metaText = [job.connection, job.db, job.coll].filter(Boolean).join(' · ');
+  if (metaEl && metaEl.textContent !== metaText) metaEl.textContent = metaText;
+
+  const track = row.querySelector('.transfer-progress-track');
+  const bar = row.querySelector('.transfer-progress-bar');
+  if (track) {
+    track.classList.toggle('indeterminate', indeterminate);
+    const progressLabel = `Avanzamento ${labelText}`;
+    if (track.getAttribute('aria-label') !== progressLabel) {
+      track.setAttribute('aria-label', progressLabel);
+    }
+    if (pct != null) {
+      const val = String(pct);
+      if (track.getAttribute('aria-valuenow') !== val) track.setAttribute('aria-valuenow', val);
+    } else if (track.hasAttribute('aria-valuenow')) {
+      track.removeAttribute('aria-valuenow');
+    }
+  }
+  if (bar) {
+    const width = `${pct != null ? pct : (indeterminate ? 35 : 0)}%`;
+    if (bar.style.width !== width) bar.style.width = width;
+  }
+
   const progressBits = [];
   if (job.totalRows != null) {
     progressBits.push(`${formatRows(job.rows)} / ${formatRows(job.totalRows)}`);
@@ -200,7 +366,14 @@ function renderRow(job) {
   if (job.bytes > 0) progressBits.push(formatBytes(job.bytes));
   if (speed) progressBits.push(speed);
   if (eta) progressBits.push(eta);
-  if (job.currentObject && job.status === 'in_corso') progressBits.push(esc(job.currentObject));
+  if (job.currentObject && job.status === 'in_corso') progressBits.push(job.currentObject);
+
+  const statsEl = row.querySelector('.transfer-stats');
+  if (statsEl) {
+    const statsText = progressBits.join(' · ');
+    statsEl.classList.toggle('hidden', !progressBits.length);
+    if (statsEl.textContent !== statsText) statsEl.textContent = statsText;
+  }
 
   const isExpanded = expandedDetails.has(job.id);
   const showPause = job.status === 'in_corso' || job.status === 'in_coda';
@@ -210,35 +383,79 @@ function renderRow(job) {
   const showDownload = job.status === 'completato' && Boolean(job.artifact?.id);
   const showRemove = ['completato', 'fallito', 'annullato'].includes(job.status);
 
-  return `
-    <article class="transfer-row status-${esc(job.status)}" data-transfer-id="${esc(job.id)}">
-      <div class="transfer-row-main">
-        <span class="transfer-icon" aria-hidden="true"><i data-lucide="${iconName}"></i></span>
-        <div class="transfer-info">
-          <div class="transfer-title-line">
-            <strong class="transfer-label">${esc(job.label)}</strong>
-            <span class="transfer-badge status-${esc(job.status)}">${esc(statusLabel(job))}</span>
-          </div>
-          <div class="transfer-meta">${metaBits}</div>
-          <div class="transfer-progress-track ${indeterminate ? 'indeterminate' : ''}" role="progressbar"
-            aria-valuemin="0" aria-valuemax="100" ${pct != null ? `aria-valuenow="${pct}"` : ''}>
-            <div class="transfer-progress-bar" style="width:${pct != null ? pct : (indeterminate ? 35 : 0)}%"></div>
-          </div>
-          ${progressBits.length ? `<div class="transfer-stats">${progressBits.join(' · ')}</div>` : ''}
-        </div>
-        <div class="transfer-actions">
-          ${showDownload ? `<button type="button" class="primary btn-sm" data-action="download" data-id="${esc(job.id)}" title="Scarica file">Scarica</button>` : ''}
-          ${showPause ? `<button type="button" class="ghost btn-icon-sm" data-action="pause" data-id="${esc(job.id)}" ${job.pausable === false ? 'disabled title="Pausa non disponibile durante la promozione finale"' : 'title="Metti in pausa"'} aria-label="Metti in pausa"><i data-lucide="pause"></i></button>` : ''}
-          ${showResume ? `<button type="button" class="ghost btn-icon-sm" data-action="resume" data-id="${esc(job.id)}" title="Riprendi" aria-label="Riprendi"><i data-lucide="play"></i></button>` : ''}
-          ${showRetry ? `<button type="button" class="ghost btn-icon-sm" data-action="retry" data-id="${esc(job.id)}" title="Riprova" aria-label="Riprova"><i data-lucide="rotate-cw"></i></button>` : ''}
-          ${showCancel ? `<button type="button" class="ghost btn-icon-sm" data-action="cancel" data-id="${esc(job.id)}" title="Annulla" aria-label="Annulla"><i data-lucide="x"></i></button>` : ''}
-          <button type="button" class="ghost btn-icon-sm" data-action="details" data-id="${esc(job.id)}" aria-expanded="${isExpanded}" title="Dettagli e resoconto" aria-label="Dettagli"><i data-lucide="${isExpanded ? 'chevron-up' : 'chevron-down'}"></i></button>
-          ${showRemove ? `<button type="button" class="ghost btn-icon-sm" data-action="remove" data-id="${esc(job.id)}" title="Rimuovi dalla lista" aria-label="Rimuovi"><i data-lucide="trash-2"></i></button>` : ''}
-        </div>
-      </div>
-      ${isExpanded ? `<div class="transfer-details">${renderSummaryHtml(job)}</div>` : ''}
-    </article>
-  `;
+  const actions = row.querySelector('.transfer-actions');
+  if (actions) {
+    const ordinati = [
+      impostaBottoneAzione(actions, 'download', job.id, {
+        visibile: showDownload,
+        className: 'primary btn-sm',
+        testo: 'Scarica',
+        title: 'Scarica file',
+      }),
+      impostaBottoneAzione(actions, 'pause', job.id, {
+        visibile: showPause,
+        className: 'ghost btn-icon-sm',
+        icona: 'pause',
+        disabled: job.pausable === false,
+        title: job.pausable === false ? 'Pausa non disponibile durante la promozione finale' : 'Metti in pausa',
+        ariaLabel: 'Metti in pausa',
+      }),
+      impostaBottoneAzione(actions, 'resume', job.id, {
+        visibile: showResume,
+        className: 'ghost btn-icon-sm',
+        icona: 'play',
+        title: 'Riprendi',
+        ariaLabel: 'Riprendi',
+      }),
+      impostaBottoneAzione(actions, 'retry', job.id, {
+        visibile: showRetry,
+        className: 'ghost btn-icon-sm',
+        icona: 'rotate-cw',
+        title: 'Riprova',
+        ariaLabel: 'Riprova',
+      }),
+      impostaBottoneAzione(actions, 'cancel', job.id, {
+        visibile: showCancel,
+        className: 'ghost btn-icon-sm',
+        icona: 'x',
+        title: 'Annulla',
+        ariaLabel: 'Annulla',
+      }),
+      impostaBottoneAzione(actions, 'details', job.id, {
+        visibile: true,
+        className: 'ghost btn-icon-sm',
+        icona: isExpanded ? 'chevron-up' : 'chevron-down',
+        title: 'Dettagli e resoconto',
+        ariaLabel: 'Dettagli',
+        ariaExpanded: isExpanded,
+      }),
+      impostaBottoneAzione(actions, 'remove', job.id, {
+        visibile: showRemove,
+        className: 'ghost btn-icon-sm',
+        icona: 'trash-2',
+        title: 'Rimuovi dalla lista',
+        ariaLabel: 'Rimuovi',
+      }),
+    ].filter(Boolean);
+
+    ordinati.forEach((btn, idx) => {
+      if (actions.children[idx] !== btn) {
+        actions.insertBefore(btn, actions.children[idx] || null);
+      }
+    });
+  }
+
+  const detailsEl = row.querySelector('.transfer-details');
+  if (detailsEl) {
+    detailsEl.classList.toggle('hidden', !isExpanded);
+    if (isExpanded) {
+      const html = renderSummaryHtml(job);
+      if (lastDetailsHtml.get(detailsEl) !== html) {
+        detailsEl.innerHTML = html;
+        lastDetailsHtml.set(detailsEl, html);
+      }
+    }
+  }
 }
 
 export function renderTray() {
@@ -249,12 +466,14 @@ export function renderTray() {
 
   if (!agg.hasAny) {
     el.classList.add('hidden');
+    const body = $('#transfers-tray-list');
+    if (body) body.innerHTML = '';
     return;
   }
 
   el.classList.toggle('collapsed', collapsed);
   const titleEl = $('#transfers-tray-title');
-  if (titleEl) titleEl.textContent = agg.title;
+  if (titleEl && titleEl.textContent !== agg.title) titleEl.textContent = agg.title;
 
   const pauseAllBtn = $('#transfers-pause-all');
   const resumeAllBtn = $('#transfers-resume-all');
@@ -268,10 +487,11 @@ export function renderTray() {
   if (clearBtn) clearBtn.classList.toggle('hidden', !agg.canClearCompleted);
   if (closeBtn) closeBtn.disabled = agg.hasActive;
   if (toggleBtn) {
+    const labelToggle = collapsed ? 'Espandi trasferimenti' : 'Riduci trasferimenti';
     toggleBtn.setAttribute('aria-expanded', String(!collapsed));
-    toggleBtn.title = collapsed ? 'Espandi trasferimenti' : 'Riduci trasferimenti';
-    const icon = toggleBtn.querySelector('i');
-    if (icon) icon.setAttribute('data-lucide', collapsed ? 'chevron-up' : 'chevron-down');
+    toggleBtn.title = labelToggle;
+    toggleBtn.setAttribute('aria-label', labelToggle);
+    impostaIconaLucide(toggleBtn, collapsed ? 'chevron-up' : 'chevron-down');
   }
 
   const globalBar = $('#transfers-global-progress');
@@ -285,9 +505,29 @@ export function renderTray() {
 
   const body = $('#transfers-tray-list');
   if (body) {
-    body.innerHTML = list.map(renderRow).join('');
+    const esistenti = new Map();
+    for (const child of [...body.children]) {
+      if (child.dataset && child.dataset.transferId) {
+        esistenti.set(child.dataset.transferId, child);
+      } else {
+        child.remove();
+      }
+    }
+    const attiviIds = new Set(list.map((j) => j.id));
+    for (const [id, nodo] of esistenti.entries()) {
+      if (!attiviIds.has(id)) nodo.remove();
+    }
+    list.forEach((job, idx) => {
+      let row = esistenti.get(job.id);
+      if (!row) {
+        row = creaRigaTrasferimento(job);
+      }
+      aggiornaRigaTrasferimento(row, job);
+      if (body.children[idx] !== row) {
+        body.insertBefore(row, body.children[idx] || null);
+      }
+    });
   }
-  refreshLucideIcons(el);
 }
 
 async function handleRowAction(action, id, btn) {

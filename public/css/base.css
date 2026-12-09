@@ -94,14 +94,16 @@ body { font-size: 13px; }
   }
 }
 
-/* Accessibility Reduced Motion */
+/* Accessibility Reduced Motion
+   Usa 0.001ms anche per le transizioni (come `tokens.css`) così i listener
+   `transitionend` — es. chiusura pannello FK — si completano subito. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0s !important;
+    transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
   }
 }

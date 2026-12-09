@@ -1461,7 +1461,7 @@ header {
    tabella resta la cosa da leggere; il tab ha preso il posto della breadcrumb,
    non deve diventarne una copia. */
 .coll-tab-db {
-  color: var(--fg-muted);
+  color: var(--fg-dim);
   font-weight: 400;
   margin-right: -4px;
 }
@@ -2033,7 +2033,7 @@ tbody.selezione-celle td.cell-focus { outline: 2px solid var(--accent); outline-
 #cell-info:not(:empty):hover { color: var(--fg); text-decoration: underline dotted; }
 #cellstats-body .info-table { margin-bottom: 0; }
 #cellstats-body td.copiabile { cursor: copy; }
-#cellstats-body td.copiabile:hover { background: var(--hover); color: var(--accent-hover); }
+#cellstats-body td.copiabile:hover { background: var(--hover); color: var(--accent-fg); }
 #loading-info { color: var(--accent-fg); margin-left: 10px; font-weight: 500; }
 #infinite-toggle-label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; color: var(--fg-dim); font-size: 0.82rem; }
 #infinite-toggle-label input { cursor: pointer; }
@@ -5577,7 +5577,7 @@ button[aria-busy="true"] {
   text-align: right;
 }
 .sessions-alt:hover { color: var(--fg); }
-.sessions-alt-off { font-size: 0.72rem; color: var(--fg-muted); }
+.sessions-alt-off { font-size: 0.72rem; color: var(--fg-dim); }
 
 /* La riga di chi blocca gli altri: è quella su cui si agisce, e per stato può
    essere la più tranquilla della tabella. */
@@ -5586,7 +5586,7 @@ button[aria-busy="true"] {
 .sessions-hidden {
   margin-top: 8px;
   font-size: 0.78rem;
-  color: var(--fg-muted);
+  color: var(--fg-dim);
 }
 .sessions-hidden button {
   background: none;
@@ -6499,7 +6499,7 @@ body.split-resizing .split-pane {
 
 .badge-status.status-disconnected {
   background: var(--accent-soft);
-  color: var(--accent-hover);
+  color: var(--accent-fg);
   border: 1px solid var(--accent-line);
 }
 
@@ -6664,7 +6664,7 @@ body.split-resizing .split-pane {
 
 .rbac-role {
   background: var(--sel);
-  color: var(--accent-hover);
+  color: var(--accent-fg);
   border: 1px solid var(--accent-line);
 }
 
@@ -6688,7 +6688,7 @@ body.split-resizing .split-pane {
 .apikey-config-code code {
   font-family: var(--font-mono);
   font-size: 0.82rem;
-  color: var(--accent-hover);
+  color: var(--accent-fg);
   white-space: pre;
 }
 
@@ -6767,7 +6767,7 @@ body.split-resizing .split-pane {
 
 .pill-option.active {
   background: var(--accent-glow);
-  color: var(--accent-hover);
+  color: var(--accent-fg);
   border-color: var(--accent);
 }
 
@@ -6775,7 +6775,7 @@ body.split-resizing .split-pane {
   content: "✓";
   font-size: 0.75rem;
   font-weight: bold;
-  color: var(--accent-hover);
+  color: var(--accent-fg);
   margin-left: 2px;
 }
 
@@ -6962,7 +6962,7 @@ button.linklike {
   background: none;
   border: none;
   padding: 0;
-  color: var(--fg-muted, #8b949e);
+  color: var(--fg-dim);
   font-size: 0.82rem;
   text-decoration: underline;
   cursor: pointer;
@@ -7170,7 +7170,7 @@ button.linklike:hover {
 .chart-group > summary::-webkit-details-marker { display: none; }
 .chart-group > summary::before {
   content: '▸';
-  color: var(--fg-muted);
+  color: var(--fg-dim);
   font-size: 0.7rem;
   transition: transform var(--transition-fast);
 }
@@ -7200,7 +7200,7 @@ button.linklike:hover {
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
-  color: var(--fg-muted);
+  color: var(--fg-dim);
 }
 
 .chart-field {
@@ -7220,7 +7220,7 @@ button.linklike:hover {
    c'è): vanno lette, quindi non sono grigio su grigio al limite del leggibile. */
 .chart-field-hint {
   font-size: 0.7rem;
-  color: var(--fg-muted);
+  color: var(--fg-dim);
   line-height: 1.35;
 }
 .chart-field-hint.block { display: block; margin: 2px 0 var(--space-xs); }
@@ -7342,7 +7342,7 @@ button.linklike:hover {
 
 .chart-serie-tipo {
   font-size: 0.68rem;
-  color: var(--fg-muted);
+  color: var(--fg-dim);
   white-space: nowrap;
 }
 
@@ -7446,7 +7446,7 @@ button.linklike:hover {
 
 .chart-quick-nota {
   font-size: 0.68rem;
-  color: var(--fg-muted);
+  color: var(--fg-dim);
   border: 1px solid var(--border-2);
   border-radius: var(--radius-full);
   padding: 0 6px;
@@ -7456,7 +7456,7 @@ button.linklike:hover {
 #chart-suggest-menu { min-width: 240px; }
 #chart-suggest-menu .dropdown-empty {
   padding: var(--space-sm);
-  color: var(--fg-muted);
+  color: var(--fg-dim);
   font-size: 0.78rem;
 }
 
@@ -7523,7 +7523,7 @@ button.linklike:hover {
 .onb-hero i {
   width: 40px; height: 40px;
   stroke-width: 1.5px;
-  color: var(--accent-hover);
+  color: var(--accent-fg);
   margin-bottom: var(--space-sm);
 }
 .onb-hero h2 { margin: 0 0 var(--space-xs); font-size: 1.25rem; }
@@ -7557,7 +7557,7 @@ button.linklike:hover {
 .onb-scelta-nota { grid-column: 2; min-width: 0; white-space: normal; font-size: 0.81rem; line-height: 1.5; color: var(--fg-dim); }
 
 .onb-novita { margin-top: var(--space-md); max-height: 46vh; overflow-y: auto; }
-.onb-novita-blocco h3 { margin: 0 0 var(--space-xs); font-size: 0.85rem; color: var(--accent-hover); }
+.onb-novita-blocco h3 { margin: 0 0 var(--space-xs); font-size: 0.85rem; color: var(--accent-fg); }
 .onb-novita-blocco ul { margin: 0 0 var(--space-md); padding-left: var(--space-lg); }
 .onb-novita-blocco li { font-size: 0.82rem; color: var(--fg-dim); line-height: 1.6; }
 
@@ -7583,7 +7583,7 @@ button.linklike:hover {
   padding: var(--space-md);
 }
 .onb-fumetto-head { display: flex; align-items: center; justify-content: space-between; }
-.onb-passo-n { font-size: 0.7rem; text-transform: uppercase; letter-spacing: .04em; color: var(--fg-muted); }
+.onb-passo-n { font-size: 0.7rem; text-transform: uppercase; letter-spacing: .04em; color: var(--fg-dim); }
 .onb-fumetto h3 { margin: var(--space-xs) 0; font-size: 0.95rem; }
 .onb-fumetto p { margin: 0; font-size: 0.82rem; line-height: 1.5; color: var(--fg-dim); }
 .onb-fumetto-azioni { display: flex; align-items: center; gap: var(--space-xs); margin-top: var(--space-md); }
@@ -7619,7 +7619,7 @@ button.linklike:hover {
 }
 .onb-check-head { display: flex; align-items: center; gap: var(--space-sm); font-size: 0.82rem; font-weight: 600; }
 .onb-check-head > span:first-child { display: flex; align-items: center; gap: var(--space-xs); }
-.onb-check-head i { width: 15px; height: 15px; color: var(--accent-hover); }
+.onb-check-head i { width: 15px; height: 15px; color: var(--accent-fg); }
 .onb-check-conteggio { margin-left: auto; color: var(--fg-dim); font-weight: 500; }
 
 .onb-barra { height: 4px; border-radius: var(--radius-full); background: var(--border-2); margin: var(--space-sm) 0; overflow: hidden; }
@@ -7627,7 +7627,7 @@ button.linklike:hover {
 
 .onb-check-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-sm); }
 .onb-check-lista li { display: flex; gap: var(--space-sm); align-items: flex-start; }
-.onb-check-lista i { width: 15px; height: 15px; flex: 0 0 auto; margin-top: 2px; color: var(--fg-muted); }
+.onb-check-lista i { width: 15px; height: 15px; flex: 0 0 auto; margin-top: 2px; color: var(--fg-dim); }
 .onb-check-lista li.fatto i { color: var(--success); }
 .onb-check-lista li.fatto strong { color: var(--fg-dim); text-decoration: line-through; }
 .onb-check-testo { display: flex; flex-direction: column; gap: 2px; }
@@ -7671,7 +7671,7 @@ button.linklike:hover {
 .about-sezione h4 { margin: var(--space-md) 0 var(--space-2xs); font-size: 0.85rem; }
 .about-sezione p { margin: 0 0 var(--space-sm); font-size: 0.8rem; line-height: 1.6; color: var(--fg-dim); }
 .about-sezione strong { color: var(--fg); }
-.about-sezione code { font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent-hover); }
+.about-sezione code { font-family: var(--font-mono); font-size: 0.75rem; color: var(--accent-fg); }
 
 .about-dettaglio { margin-top: var(--space-md); border-top: 1px solid var(--border); padding-top: var(--space-sm); }
 .about-dettaglio summary { cursor: pointer; font-size: 0.8rem; color: var(--fg-dim); }
@@ -7695,7 +7695,7 @@ button.linklike:hover {
 .about-eula ul { margin: 0 0 var(--space-sm); padding-left: var(--space-lg); }
 .about-eula li { font-size: 0.78rem; line-height: 1.6; color: var(--fg-dim); margin-bottom: var(--space-2xs); }
 .about-eula strong { color: var(--fg); }
-.about-eula code { font-family: var(--font-mono); font-size: 0.73rem; color: var(--accent-hover); }
+.about-eula code { font-family: var(--font-mono); font-size: 0.73rem; color: var(--accent-fg); }
 
 .about-licenza {
   margin: var(--space-sm) 0 0;
@@ -7718,8 +7718,8 @@ button.linklike:hover {
   border-bottom: 1px solid var(--border-2); padding: var(--space-2xs) var(--space-xs);
 }
 .about-tabella td { padding: var(--space-2xs) var(--space-xs); border-bottom: 1px solid var(--border); }
-.about-tabella em { color: var(--fg-muted); font-style: normal; font-size: 0.7rem; }
-.about-nota { margin: var(--space-sm) 0 0; font-size: 0.72rem; color: var(--fg-muted); }
+.about-tabella em { color: var(--fg-dim); font-style: normal; font-size: 0.7rem; }
+.about-nota { margin: var(--space-sm) 0 0; font-size: 0.72rem; color: var(--fg-dim); }
 
 .about-azioni { display: flex; justify-content: flex-end; margin-top: var(--space-lg); }
 
@@ -8087,7 +8087,7 @@ body.fk-resizing * { cursor: inherit !important; }
   font-size: 0.68rem;
   text-transform: uppercase;
   letter-spacing: 0.09em;
-  color: var(--fg-muted);
+  color: var(--fg-dim);
 }
 .fk-header h3 {
   margin: 0;
@@ -8153,7 +8153,7 @@ body.fk-resizing * { cursor: inherit !important; }
 }
 .fk-riga .fk-campo { color: var(--fg-dim); font-size: 0.85rem; overflow-wrap: anywhere; }
 .fk-riga .fk-valore { font-family: var(--mono); font-size: 0.85rem; color: var(--fg); overflow-wrap: anywhere; }
-.fk-riga .fk-valore.nullo { color: var(--fg-muted); font-style: italic; }
+.fk-riga .fk-valore.nullo { color: var(--fg-dim); font-style: italic; }
 .fk-vuoto { color: var(--fg-dim); font-size: 0.88rem; }
 .fk-vuoto.avviso { color: var(--warning); }
 
@@ -8493,7 +8493,7 @@ td.editing.fk-cella :is(input, [data-arc-component="select"]) { flex: 1 1 auto; 
   position: fixed;
   inset: 0;
   z-index: 9000;
-  background: rgba(0,0,0,.35);
+  background: var(--scrim);
   display: none;
   justify-content: center;
   align-items: flex-start;
@@ -8511,7 +8511,7 @@ td.editing.fk-cella :is(input, [data-arc-component="select"]) { flex: 1 1 auto; 
   background: var(--bg-elevated);
   border: 1px solid var(--border);
   border-radius: 10px;
-  box-shadow: 0 12px 40px rgba(0,0,0,.5);
+  box-shadow: var(--shadow-lg);
   overflow: hidden;
 }
 
