@@ -9,8 +9,103 @@ import { activeTab, tabs } from './tabs.js';
 import { openDbTab } from './colltabs.js';
 import { vaiAllEditorQuery } from './query-tab.js';
 import { closeDrawers } from './responsive.js';
-import { preparaTransizioneAlbero } from './navigator-motion.js';
+import { preparaTransizioneAlbero, animaRamoAlbero } from './navigator-motion.js';
 import { renderDataEmpty } from '../arc/ui.js';
+import { attaccaPuliziaRicerca, sincronizzaPuliziaRicerca } from './ricerca-clear.js';
+
+let searchTimer = null;
+
+function contestoAlberoDb(query) {
+  const attivo = query !== undefined ? Boolean(query) : Boolean($('#db-search')?.value.trim());
+  return `${activeTab()?.id || ''}:${attivo ? 'filtered' : 'all'}`;
+}
+
+/**
+ * Svuota la ricerca dell'albero Database/Collezioni e annulla l'eventuale
+ * debounce pendente. Chiamata al cambio connessione o al reset esplicito.
+ */
+export function azzeraRicercaDb({ ricarica = false } = {}) {
+  clearTimeout(searchTimer);
+  searchTimer = null;
+  const search = $('#db-search');
+  if (search) {
+    search.value = '';
+    sincronizzaPuliziaRicerca(search);
+  }
+  if (ricarica) {
+    // Ripristino in un solo passaggio dalla cache del tab (evita il doppio
+    // ridisegno immediato + risposta `db:list` che faceva lampeggiare l'albero).
+    if (state.databases && state.databases.length) renderDbTree(state.databases);
+    else refreshDbTree();
+  }
+}
+
+const SOGLIA_SKELETON_MS = 250;
+const LARGHEZZE_SKELETON_COLLEZIONI = ['65%'];
+const LARGHEZZE_SKELETON_RICERCA = ['55%', '70%', '45%'];
+const caricamentiRami = new WeakMap();
+
+function creaRigheSkeleton(larghezze, classeNodo = 'coll') {
+  const frag = document.createDocumentFragment();
+  for (const larghezza of larghezze) {
+    const li = document.createElement('li');
+    li.className = `${classeNodo} node-skeleton`;
+    li.setAttribute('aria-hidden', 'true');
+    const row = document.createElement('div');
+    row.className = 'node-label';
+    const icon = document.createElement('span');
+    icon.className = 'skeleton node-skeleton-icon';
+    const bar = document.createElement('span');
+    bar.className = 'skeleton node-skeleton-bar';
+    bar.style.width = larghezza;
+    row.append(icon, bar);
+    li.appendChild(row);
+    frag.appendChild(li);
+  }
+  return frag;
+}
+
+function impostaSpinnerNodo(label, attivo) {
+  if (!label) return;
+  label.classList.toggle('is-loading', attivo);
+  if (attivo) {
+    label.setAttribute('aria-busy', 'true');
+    if (!label.querySelector(':scope > .node-spinner')) {
+      const spinner = document.createElement('span');
+      spinner.className = 'node-spinner';
+      spinner.setAttribute('aria-hidden', 'true');
+      const chevron = label.querySelector(':scope > .node-chevron');
+      if (chevron) chevron.after(spinner);
+      else label.prepend(spinner);
+    }
+  } else {
+    label.removeAttribute('aria-busy');
+    label.querySelector(':scope > .node-spinner')?.remove();
+  }
+}
+
+function haContenutoReale(container) {
+  return container.querySelector('.coll:not(.node-skeleton), .node-empty') !== null;
+}
+
+function annullaCaricamentoRamo(dbName, label, container, { anima = false } = {}) {
+  const job = caricamentiRami.get(container);
+  if (!job) return false;
+  clearTimeout(job.timer);
+  caricamentiRami.delete(container);
+  const nodo = label || job.label;
+  impostaSpinnerNodo(nodo, false);
+  state.expandedDbs.delete(dbName);
+  nodo?.setAttribute('aria-expanded', 'false');
+  if (job.skeletonVisibile) {
+    if (anima) animaRamoAlbero(container, false);
+    else {
+      container.classList.add('hidden');
+      container.innerHTML = '';
+    }
+  }
+  return true;
+}
 
 function renderCount(label, coll) {
   if (coll.type === 'view') { label.querySelector('.count')?.remove(); return; }
@@ -76,9 +171,13 @@ function apriQueryDatabase(dbName) {
 }
 
 export function renderDbTree(databases, { query = '' } = {}) {
-  state.databases = databases; // cache per il ri-render al cambio tab
+  // I risultati filtrati di `db:search` non devono sovrascrivere la cache
+  // completa dei database del tab: altrimenti al cambio tab o all'azzeramento
+  // della ricerca l'albero resterebbe bloccato sul sottoinsieme filtrato.
+  if (!query) state.databases = databases;
   const tree = $('#db-tree');
-  const completaTransizione = preparaTransizioneAlbero(tree, activeTab()?.id);
+  tree.removeAttribute('aria-busy');
+  const completaTransizione = preparaTransizioneAlbero(tree, contestoAlberoDb(query));
   tree.innerHTML = '';
   if (!databases || databases.length === 0) {
     const emptyLi = document.createElement('li');
@@ -90,10 +189,8 @@ export function renderDbTree(databases, { query = '' } = {}) {
         : `Qui appariranno ${dbWord() === 'schema' ? 'gli schemi' : 'i database'} accessibili. Se ne aspettavi, verifica i permessi della connessione.`,
       actionLabel: query ? 'Azzera ricerca' : 'Aggiorna elenco',
       onAction: query ? () => {
-        const search = $('#db-search');
-        search.value = '';
-        search.dispatchEvent(new Event('input', { bubbles: true }));
-        search.focus();
+        azzeraRicercaDb({ ricarica: true });
+        $('#db-search')?.focus();
       } : refreshDbTree,
     });
     completaTransizione();
@@ -135,40 +232,57 @@ export function renderDbTree(databases, { query = '' } = {}) {
     li.appendChild(sub);
 
     label.addEventListener('click', () => {
-      const completaTransizione = preparaTransizioneAlbero(tree, activeTab()?.id);
-      if (!sub.classList.contains('hidden')) {
-        sub.classList.add('hidden');
-        state.expandedDbs.delete(db.name);
-        label.setAttribute('aria-expanded', 'false');
+      const completaTransizione = preparaTransizioneAlbero(tree, contestoAlberoDb(query));
+      if (caricamentiRami.has(sub)) {
+        annullaCaricamentoRamo(db.name, label, sub, { anima: true });
         completaTransizione();
         return;
       }
-      sub.classList.remove('hidden');
+      const chiudi = label.getAttribute('aria-expanded') === 'true';
+      if (chiudi) {
+        state.expandedDbs.delete(db.name);
+        label.setAttribute('aria-expanded', 'false');
+        animaRamoAlbero(sub, false);
+        completaTransizione();
+        return;
+      }
       state.expandedDbs.add(db.name);
-      label.setAttribute('aria-expanded', 'true');
-      if (sub.childElementCount === 0) loadCollections(db.name, sub);
+      if (haContenutoReale(sub)) {
+        label.setAttribute('aria-expanded', 'true');
+        animaRamoAlbero(sub, true);
+        completaTransizione();
+        return;
+      }
+      loadCollections(db.name, sub, { anima: true, label });
       completaTransizione();
     });
 
     label.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       e.stopPropagation();
+      const parolaDb = dbWord();
+      const preposizioneDb = parolaDb === 'schema' ? 'dello' : 'del';
       showContextMenu(e.clientX, e.clientY, [
-        // Utile soprattutto sui database vuoti, dove non c'è alcuna collection
-        // da aprire e quindi nessun modo di raggiungere il Query Engine.
-        { icona: 'zap', label: `Query & Aggregate su questo ${dbWord()}`, action: () => apriQueryDatabase(db.name) },
-        // La panoramica UML dell'intero database: prima si poteva aprire solo
-        // da una tabella, cioe' partendo dal contesto sbagliato.
-        { icona: 'network', label: `Diagramma UML del ${dbWord()}`, action: () => { openDbTab(db.name); setView('uml'); } },
+        {
+          tipo: 'azioni-rapide',
+          azioni: [
+            // Utile soprattutto sui database vuoti, dove non c'è alcuna collection
+            // da aprire e quindi nessun modo di raggiungere il Query Engine.
+            { icona: 'zap', label: 'Query', titolo: `Query & Aggregate su questo ${parolaDb}`, action: () => apriQueryDatabase(db.name) },
+            // La panoramica UML dell'intero database: prima si poteva aprire solo
+            // da una tabella, cioe' partendo dal contesto sbagliato.
+            { icona: 'network', label: 'UML', titolo: `Diagramma UML ${preposizioneDb} ${parolaDb}`, action: () => { openDbTab(db.name); setView('uml'); } },
+            { icona: 'plus', label: collWord(true), titolo: `Nuova ${collWord()}…`, action: () => openCreateColl(db.name) },
+            { icona: 'refresh-cw', label: 'Aggiorna', titolo: 'Aggiorna elenco', action: refreshDbTree },
+          ],
+        },
         '---',
-        { icona: 'plus', label: `Nuova ${collWord()}…`, action: () => openCreateColl(db.name) },
-        { icona: 'plus', label: `Nuovo ${dbWord()}…`, action: openCreateDb },
-        { icona: 'square-pen', label: `Rinomina ${dbWord()}…`, action: () => renameDb(db.name) },
-        { icona: 'refresh-cw', label: 'Aggiorna elenco', action: refreshDbTree },
+        { icona: 'plus', label: `Nuovo ${parolaDb}…`, action: openCreateDb },
+        { icona: 'square-pen', label: 'Rinomina…', action: () => renameDb(db.name) },
         '---',
         ...dbExportImportMenuItems(db.name),
         '---',
-        { icona: 'trash-2', label: `Elimina ${dbWord()}…`, danger: true, action: () => dropDb(db.name) },
+        { icona: 'trash-2', label: `Elimina ${parolaDb}…`, danger: true, action: () => dropDb(db.name) },
       ]);
     });
 
@@ -176,11 +290,8 @@ export function renderDbTree(databases, { query = '' } = {}) {
       sub.classList.remove('hidden');
       state.expandedDbs.add(db.name);
       renderCollectionsList(db.name, sub, db.collections);
-    } else {
-      if (state.expandedDbs.has(db.name)) {
-        sub.classList.remove('hidden');
-        loadCollections(db.name, sub);
-      }
+    } else if (state.expandedDbs.has(db.name)) {
+      loadCollections(db.name, sub, { label, anima: false });
     }
 
     label.setAttribute('aria-expanded', String(!sub.classList.contains('hidden')));
@@ -195,7 +306,7 @@ export function renderDbTree(databases, { query = '' } = {}) {
 }
 
 export function renderCollectionsList(dbName, container, collections) {
-  const completaTransizione = preparaTransizioneAlbero($('#db-tree'), activeTab()?.id);
+  const completaTransizione = preparaTransizioneAlbero($('#db-tree'), contestoAlberoDb());
   container.innerHTML = '';
   if (!collections || collections.length === 0) {
     const li = document.createElement('li');
@@ -282,19 +393,59 @@ export function renderCollectionsList(dbName, container, collections) {
   completaTransizione();
 }
 
-export function loadCollections(dbName, container) {
-  container.innerHTML = '<li class="node-label loading">caricamento…</li>';
+export function loadCollections(dbName, container, { anima = false, label = null, sogliaMs = SOGLIA_SKELETON_MS } = {}) {
+  const nodo = label || container.parentElement?.querySelector(':scope > .node-label') || null;
+  const precedente = caricamentiRami.get(container);
+  if (precedente) clearTimeout(precedente.timer);
+
+  const job = { token: Symbol('db-collections'), timer: null, skeletonVisibile: false, label: nodo };
+  caricamentiRami.set(container, job);
+  impostaSpinnerNodo(nodo, true);
+  nodo?.setAttribute('aria-expanded', 'false');
+
+  job.timer = setTimeout(() => {
+    if (caricamentiRami.get(container) !== job || !container.isConnected) return;
+    job.skeletonVisibile = true;
+    container.replaceChildren(creaRigheSkeleton(LARGHEZZE_SKELETON_COLLEZIONI, 'coll'));
+    nodo?.setAttribute('aria-expanded', 'true');
+    if (anima) animaRamoAlbero(container, true);
+    else container.classList.remove('hidden');
+  }, sogliaMs);
+
   return emit('db:collections', { db: dbName }).then((res) => {
+    clearTimeout(job.timer);
+    if (caricamentiRami.get(container) !== job) return;
+    caricamentiRami.delete(container);
+    impostaSpinnerNodo(nodo, false);
     // La sidebar è un DOM unico: se l'utente ha cambiato tab mentre la richiesta
     // era in volo, `container` appartiene ormai all'albero di un'altra
     // connessione e riempirlo mostrerebbe tabelle che non esistono lì.
-    if (!isForActiveTab(res)) return;
+    if (!isForActiveTab(res) || !container.isConnected) return;
+    const daAltezza = anima && job.skeletonVisibile && !container.classList.contains('hidden')
+      ? container.getBoundingClientRect().height
+      : null;
+    const completaTransizione = preparaTransizioneAlbero($('#db-tree'), contestoAlberoDb());
+    nodo?.setAttribute('aria-expanded', 'true');
     renderCollectionsList(dbName, container, res.collections);
+    if (anima) animaRamoAlbero(container, true, daAltezza !== null ? { daAltezza } : {});
+    else container.classList.remove('hidden');
+    completaTransizione();
   }).catch((err) => {
-    if (!isForActiveTab(err)) return;
+    clearTimeout(job.timer);
+    if (caricamentiRami.get(container) !== job) return;
+    caricamentiRami.delete(container);
+    impostaSpinnerNodo(nodo, false);
+    if (!isForActiveTab(err) || !container.isConnected) return;
+    const eraNascosto = container.classList.contains('hidden');
+    const daAltezza = anima
+      ? (job.skeletonVisibile && !eraNascosto ? container.getBoundingClientRect().height : 0)
+      : null;
     container.innerHTML = '';
+    container.classList.remove('hidden');
     notifica(err.message, { tipo: 'vista', titolo: 'Esplorazione database', target: container,
       onAction: () => ricaricaAlbero(err._tab?.id) });
+    nodo?.setAttribute('aria-expanded', 'true');
+    if (anima) animaRamoAlbero(container, true, { daAltezza });
   });
 }
 
@@ -332,23 +483,39 @@ export function initDbTree() {
   });
   $('#new-db-btn').addEventListener('click', openCreateDb);
 
-  let searchTimer = null;
-  $('#db-search').addEventListener('input', (e) => {
-    const q = e.target.value.trim();
-    const originTab = activeTab();
-    clearTimeout(searchTimer);
-    searchTimer = setTimeout(() => {
-      // Il timer appartiene al tab in cui è stato digitato il filtro.
-      if (!originTab || activeTab() !== originTab) return;
+  const dbSearch = $('#db-search');
+  if (dbSearch) {
+    dbSearch.addEventListener('input', (e) => {
+      const q = e.target.value.trim();
+      const originTab = activeTab();
+      clearTimeout(searchTimer);
+      searchTimer = null;
       if (!q) {
-        refreshDbTree();
+        if (!originTab || activeTab() !== originTab) return;
+        if (state.databases && state.databases.length) renderDbTree(state.databases);
+        else refreshDbTree();
         return;
       }
-      $('#db-tree').innerHTML = '<li class="node-label loading">ricerca in corso…</li>';
-      emit('db:search', { tabId: originTab.id, query: q }).then((res) => {
-        if (!isForActiveTab(res)) return; // risultati di un'altra connessione
-        renderDbTree(res.databases, { query: q });
-      }).catch((err) => { if (isForActiveTab(err)) notifica(err.message, { tipo: 'vista', titolo: 'Esplorazione database', target: '#db-tree', actionLabel: 'Ricarica elenco', onAction: () => ricaricaAlbero(originTab.id) }); });
-    }, 300);
-  });
+      searchTimer = setTimeout(() => {
+        searchTimer = null;
+        // Il timer appartiene al tab in cui è stato digitato il filtro.
+        if (!originTab || activeTab() !== originTab) return;
+        const tree = $('#db-tree');
+        tree.setAttribute('aria-busy', 'true');
+        tree.replaceChildren(creaRigheSkeleton(LARGHEZZE_SKELETON_RICERCA, 'db'));
+        emit('db:search', { tabId: originTab.id, query: q }).then((res) => {
+          if (!isForActiveTab(res)) return; // risultati di un'altra connessione
+          renderDbTree(res.databases, { query: q });
+        }).catch((err) => {
+          if (!isForActiveTab(err)) return;
+          tree.removeAttribute('aria-busy');
+          notifica(err.message, { tipo: 'vista', titolo: 'Esplorazione database', target: '#db-tree', actionLabel: 'Ricarica elenco', onAction: () => ricaricaAlbero(originTab.id) });
+        });
+      }, 300);
+    });
+    attaccaPuliziaRicerca(dbSearch, {
+      label: 'Pulisci ricerca database e collezioni',
+      onClear: () => azzeraRicercaDb({ ricarica: true }),
+    });
+  }
 }

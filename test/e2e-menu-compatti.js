@@ -114,9 +114,10 @@ const { startTestServer } = require('./e2e-harness');
     await rows(settings.getByRole('menuitem'), 28);
     await fits(settings);
     await settings.screenshot({ path: `${dir}/strumenti-scuro.png` });
-    await settings.getByRole('menuitem', { name: 'Tema', exact: true }).click();
-    await page.waitForSelector('#modal-theme[data-arc-dialog="open"]');
-    await page.keyboard.press('Escape');
+    await settings.getByRole('menuitem', { name: 'Impostazioni', exact: true }).click();
+    await page.locator('#app-settings-panel').waitFor({ state: 'visible' });
+    await page.locator('#app-settings-panel [data-appset-action="close"]').click();
+    await page.locator('#app-settings-panel').waitFor({ state: 'hidden' });
 
     // Testo lungo, voce disabilitata e voce senza icona nello stesso menu.
     await page.evaluate(async () => {

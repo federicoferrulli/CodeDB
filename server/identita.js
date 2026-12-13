@@ -189,7 +189,7 @@ function createModule({ config, trasporto, audit, errori, dependencies, chiudiSe
    */
   function assertConnAllowed(principal, cfg, connName) {
     if (principal.root) return;
-    if (String((cfg && cfg.saveAs) || '').trim()) {
+    if (String((cfg && cfg.saveAs) || '').trim() || String((cfg && cfg.keepPasswordFrom) || '').trim()) {
       assertManage(principal);
       return;
     }
@@ -358,9 +358,13 @@ function createModule({ config, trasporto, audit, errori, dependencies, chiudiSe
 
   async function initialize() {
     if (!config.rbacOn()) return;
-    appStore = new dependencies.AppStore({ uri: config.env.CODEDB_APP_DB_URI || '', dbName: config.env.CODEDB_APP_DB_NAME || 'codedb_control' });
+    appStore = new dependencies.AppStore({
+      uri: config.env.CODEDB_APP_DB_URI || '',
+      dbName: config.env.CODEDB_APP_DB_NAME || 'codedb_control',
+      env: config.liveEnv || config.env,
+    });
     await appStore.connect();
-    entitlements = dependencies.createEntitlementProvider(appStore, config.env);
+    entitlements = dependencies.createEntitlementProvider(appStore, config.liveEnv || config.env);
     const owner = await entitlements.bootstrap();
     console.log('[RBAC] Control plane pronto; owner: ' + owner.email);
   }

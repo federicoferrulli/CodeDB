@@ -15,6 +15,11 @@ function createModule({ vault, dependencies, errori, config }) {
   // (non vengono mai rimandati al browser, quindi il client non può reinviarli).
   function resolveEffectiveCfg(cfg, ownerId) {
     let effective = cfg;
+    const savedName = String((cfg && cfg.saved) || '').trim();
+    const keepFrom = String((cfg && cfg.keepPasswordFrom) || '').trim();
+    if (savedName && keepFrom && savedName !== keepFrom) {
+      throw new Error('Non è consentito combinare "saved" e "keepPasswordFrom" di connessioni diverse.');
+    }
     // Un solo caricamento del file: sia "saved" che "keepPasswordFrom" leggono
     // dalla stessa mappa in memoria, evitando due letture/decifrature ridondanti.
     const needsLookup = cfg.saved || cfg.keepPasswordFrom;
@@ -61,8 +66,15 @@ function createModule({ vault, dependencies, errori, config }) {
           port: parseInt(effective.port, 10) || dependencies.DbFactory.defaultPort(dbType),
         };
         const savedName = String(cfg.saved || '').trim();
+        const liveEnv = config?.liveEnv || config?.env;
+        const strictInConfig = String(liveEnv?.CODEDB_SSH_STRICT_HOST_KEY || '').trim().toLowerCase() === 'on';
+        const strictExplicit = !!(config?.explicitEnv && Object.prototype.hasOwnProperty.call(config.explicitEnv, 'CODEDB_SSH_STRICT_HOST_KEY'));
         tunnel = await dependencies.openSshTunnel(effective, target, {
           allowHostAgent: isInstallAdmin(guardCtx?.principal, config?.env),
+          // Se attivata da impostazioni live o env di istanza la modalità rigorosa vale sempre;
+          // se disattivata esplicitamente nell'env dell'istanza la si rispetta; altrimenti si
+          // lascia a SshTunnel il controllo dinamico su process.env.CODEDB_SSH_STRICT_HOST_KEY.
+          strictHostKey: strictInConfig ? true : (strictExplicit ? false : undefined),
           // ssh2 chiama questa funzione dentro hostVerifier, prima di inviare le
           // credenziali. Il test e la connessione reale passano entrambi da qui.
           persistNewHostKey: savedName ? (fingerprint) => {
@@ -163,10 +175,18 @@ function createModule({ vault, dependencies, errori, config }) {
       throw new Error('Impossibile riconnettersi: configurazione di connessione non disponibile.');
     }
     const assertOpen = () => {
-      if (!sess.closed) return;
-      const err = new Error('Riconnessione annullata: la sessione è stata chiusa.');
+      if (!sess.closed && !sess.shuttingDown) return;
+      const err = new Error(sess.shuttingDown
+        ? 'Riconnessione annullata: il server è in arresto.'
+        : 'Riconnessione annullata: la sessione è stata chiusa.');
       err.code = 'SESSION_CLOSED';
       throw err;
+    };
+    const chiudiMongosh = async () => {
+      if (!sess.mongosh) return;
+      const vecchio = sess.mongosh;
+      sess.mongosh = null;
+      await Promise.resolve(vecchio.close?.()).catch(() => {});
     };
     assertOpen();
     if (sess.reconnecting) {
@@ -199,15 +219,22 @@ function createModule({ vault, dependencies, errori, config }) {
 
         try {
           assertOpen();
+          // Il runtime mongosh usa l'URI della connessione precedente (inclusa
+          // l'eventuale porta locale effimera del tunnel SSH): va chiuso e
+          // azzerato prima di smontare la vecchia connessione.
+          await chiudiMongosh();
           await teardownConnection(sess).catch(() => {});
           assertOpen();
           // Il contesto di autorizzazione va ripassato: senza, la riconnessione
           // automatica restituirebbe una strategia non protetta dal Proxy.
           const conn = await establishConnection(sess.effectiveCfg, sess.guardCtx || null);
-          if (sess.closed) {
+          if (sess.closed || sess.shuttingDown) {
             await teardownConnection(conn).catch(() => {});
             assertOpen();
           }
+          // Se un'altra richiesta ha riaperto mongosh sulla vecchia connessione
+          // durante l'attesa, lo chiudiamo prima di installare il nuovo tunnel.
+          await chiudiMongosh();
           sess.strategy = conn.strategy;
           sess.tunnel = conn.tunnel;
           sess.dbType = conn.dbType;
@@ -215,7 +242,7 @@ function createModule({ vault, dependencies, errori, config }) {
           console.log(`[Auto-Reconnect] Riconnessione automatica al DB riuscita al tentativo ${attempt + 1} per ${sess.label}!`);
           return true;
         } catch (err) {
-          if (sess.closed || (err && err.code === 'SESSION_CLOSED')) throw err;
+          if (sess.closed || sess.shuttingDown || (err && err.code === 'SESSION_CLOSED')) throw err;
           lastErr = err;
           console.warn(`[Auto-Reconnect] Tentativo ${attempt + 1}/${maxAttempts} fallito per ${sess.label || 'sessione'}: ${errori.errMsg(err, { dbType: sess.dbType })}`);
         }
@@ -238,14 +265,14 @@ function createModule({ vault, dependencies, errori, config }) {
       return await actionFn(sess.strategy);
     } catch (err) {
       if (err && err.importOutcomeUnknown) throw err;
-      if (isConnectionError(err, sess) && sess.effectiveCfg) {
+      if (isConnectionError(err, sess) && sess.effectiveCfg && !sess.shuttingDown) {
         console.warn(`[Auto-Reconnect] Rilevata perdita di connessione DB. Avvio ripristino connessione...`);
         try { await reconnectSession(sess); }
         catch (riconnessione) {
           if (['mysql', 'postgresql'].includes(sess.dbType)) riconnessione.sqlConnectionLost = true;
           throw riconnessione;
         }
-        if (sess.closed) throw new Error('Sessione chiusa durante la riconnessione.');
+        if (sess.closed || sess.shuttingDown) throw new Error('Sessione chiusa durante la riconnessione.');
         // Una risposta persa non prova che il DB non abbia già eseguito la scrittura.
         err.operationOutcomeUnknown = true;
         const statoSql = ['mysql', 'postgresql'].includes(sess.strategy.type)

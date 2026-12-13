@@ -57,7 +57,8 @@ function hostKeyFingerprint(key) {
   return 'SHA256:' + crypto.createHash('sha256').update(buf).digest('base64').replace(/=+$/, '');
 }
 
-function strictHostKey() {
+function strictHostKey(options) {
+  if (options && typeof options.strictHostKey === 'boolean') return options.strictHostKey;
   return String(process.env.CODEDB_SSH_STRICT_HOST_KEY || '').trim().toLowerCase() === 'on';
 }
 
@@ -72,11 +73,12 @@ function sameFingerprint(a, b) {
 // ssh contiene la password, una chiave caricata o il percorso sul server.
 // target = { host, port } endpoint del DB raggiungibile dal server SSH.
 // Ritorna { host, port, close } dove host:port è il capo locale del tunnel.
-function creaVerificaHostKey(ssh, { persistNewHostKey } = {}) {
+function creaVerificaHostKey(ssh, { persistNewHostKey, strictHostKey: strictOpt } = {}) {
   const knownFingerprint = String(ssh.sshHostKey || '').trim();
   let seenFingerprint = null;
   let hostKeyError = null;
   let persisted = false;
+  const strict = () => strictHostKey(typeof strictOpt === 'boolean' ? { strictHostKey: strictOpt } : null);
   return {
     verify(key, host) {
       seenFingerprint = hostKeyFingerprint(key);
@@ -89,12 +91,12 @@ function creaVerificaHostKey(ssh, { persistNewHostKey } = {}) {
         );
         return false;
       }
-      if (strictHostKey() || typeof persistNewHostKey !== 'function') {
+      if (strict() || typeof persistNewHostKey !== 'function') {
         hostKeyError = new Error(
           `Chiave del server SSH "${host}" non ancora approvata. Impronta presentata: ${seenFingerprint}. `
           + 'Registrala nella connessione e riprova; nessuna credenziale è stata inviata.',
         );
-        if (!strictHostKey()) {
+        if (!strict()) {
           hostKeyError.code = 'SSH_HOST_KEY_UNKNOWN';
           hostKeyError.sshHostKey = seenFingerprint;
         }

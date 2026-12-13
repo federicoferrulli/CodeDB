@@ -43,6 +43,24 @@ const { startTestServer } = require('./e2e-harness');
           if (p.previewOnly) reply.plan = { kind: 'import-database', fingerprint: 'piano-feedback', dbType: 'postgresql', sourceDb: 'origine', targetDb: p.targetDb, connection: 'PostgreSQL locale', collections: [{ name: 't', rows: 1 }] };
           else { f.set('in_corso'); reply.accepted = f.operation; }
         }
+        if (name === 'transfers:database-import:start') {
+          f.set('in_corso');
+          reply.transfer = {
+            id: 'tr-dbimp-feedback',
+            kind: 'import-database',
+            tabId: p.tabId,
+            connection: 'PostgreSQL locale',
+            db: p.targetDb,
+            label: `Import DB ${p.targetDb}`,
+            status: 'in_corso',
+            phase: 'verifica_finale',
+            rows: 0,
+            totalRows: 1,
+            bytes: 0,
+            importOperationId: f.operation.operationId,
+            createdAt: '2026-10-27T10:00:00Z',
+          };
+        }
         if (name === 'database:import:state') { f.pending = cb; return; }
         if (name === 'database:import:cleanup') {
           f.operation.cleanupAt = '2026-10-27T10:20:00Z'; reply.operation = f.operation;
@@ -120,14 +138,13 @@ const { startTestServer } = require('./e2e-harness');
     await page.locator('#dbimport-run').click();
     await page.waitForSelector('#piano-overlay[data-arc-dialog="open"]');
     await page.locator('#piano-ok').click();
-    await page.waitForFunction(() => !!importFixture.pending);
-    assert.equal(await page.evaluate(() => importFixture.sent.filter(e => e.name === 'database:import:start').at(-1).expectedFingerprint), 'piano-feedback');
-    await page.evaluate(() => {
-      importFixture.set('completato'); const answer = importFixture.pending; importFixture.pending = null;
-      answer({ ok: true, operation: importFixture.operation });
-    });
-    await page.waitForSelector('#dbimport-overlay[data-state="result"]');
-    await close();
+    await page.waitForSelector('#dbimport-overlay[data-arc-dialog="open"]', { state: 'hidden' });
+    await page.waitForSelector('#transfers-tray:not(.hidden)');
+    const avviato = await page.evaluate(() => importFixture.sent.filter(e => e.name === 'transfers:database-import:start').at(-1));
+    assert.equal(avviato.expectedFingerprint, 'piano-feedback');
+    assert.equal(avviato.uploadId, 'upload-feedback');
+    assert.equal(avviato.targetDb, 'diego');
+    await page.evaluate(async () => (await import('/js/transfers.js')).closeTransfersTray());
 
     await open('in_corso');
     assert(await page.locator('#dbimport-cancel').isDisabled());

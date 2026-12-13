@@ -8,6 +8,7 @@ import { queryDocument } from './query-document.js';
 import { setView } from './main.js';
 import { knowsScriptRun, focusScriptRun, resumeScript, chiudiRunFile } from './script-run.js';
 import { acceptPerRipresaFile } from './query-file.js';
+import { attaccaPuliziaRicerca } from './ricerca-clear.js';
 
 const STORAGE_KEY = 'codedb:pending';
 const ospite = typeof window !== 'undefined' ? window.frameElement?.codedbPanel : null;
@@ -825,6 +826,7 @@ export function initPendingQueries() {
     searchInput.addEventListener('input', () => {
       filterPendingModalList();
     });
+    attaccaPuliziaRicerca(searchInput, { label: 'Pulisci ricerca query sospese', target: '#pending-queries-list' });
   }
   document.querySelectorAll('[data-pending-filter]').forEach(button => {
     button.addEventListener('click', () => {

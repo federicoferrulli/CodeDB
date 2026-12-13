@@ -112,24 +112,90 @@ export function creaRuntimePane(pane, slot, onFocus, onClose, onContext) {
     document.getElementById('workspace').append(deck);
   }
   deck.append(frame);
-  const allinea = () => {
-    const visible = !disposed && slot.isConnected && slot.getClientRects().length;
-    frame.hidden = !visible;
-    if (!visible) return;
+  let rafAllinea = 0;
+  const eseguiAllinea = () => {
+    // Fase 1 — sole letture di layout (evita forced reflow alternando letture e scritture).
+    const visible = !disposed && slot.isConnected && slot.getClientRects().length > 0;
+    if (!visible) {
+      frame.hidden = true;
+      return;
+    }
     const rect = slot.getBoundingClientRect();
     const origin = deck.getBoundingClientRect();
-    Object.assign(frame.style, { left: `${rect.left - origin.left}px`, top: `${rect.top - origin.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
-    const bounds = slot.closest('.split-container').getBoundingClientRect();
-    frame.style.clipPath = `inset(${Math.max(0, bounds.top - rect.top)}px 0 ${Math.max(0, rect.bottom - bounds.bottom)}px 0)`;
+    const container = slot.closest('.split-container');
+    const bounds = container ? container.getBoundingClientRect() : null;
+
+    // Fase 2 — sole scritture di stile.
+    frame.hidden = false;
+    Object.assign(frame.style, {
+      left: `${rect.left - origin.left}px`,
+      top: `${rect.top - origin.top}px`,
+      width: `${rect.width}px`,
+      height: `${rect.height}px`,
+      clipPath: bounds
+        ? `inset(${Math.max(0, bounds.top - rect.top)}px 0 ${Math.max(0, rect.bottom - bounds.bottom)}px 0)`
+        : 'none',
+    });
   };
-  document.addEventListener('scroll', allinea, true);
+  const allinea = () => {
+    if (disposed || rafAllinea) return;
+    if (typeof requestAnimationFrame !== 'function') { eseguiAllinea(); return; }
+    rafAllinea = requestAnimationFrame(() => {
+      rafAllinea = 0;
+      if (!disposed) eseguiAllinea();
+    });
+  };
+  const onScroll = (event) => {
+    const target = event?.target;
+    // Ignora gli scroll di aree non antenate del pannello (es. sidebar o modali).
+    if (target && target !== document && target !== document.documentElement
+      && typeof target.contains === 'function' && !target.contains(slot)) return;
+    allinea();
+  };
+  document.addEventListener('scroll', onScroll, { capture: true, passive: true });
   const observer = new ResizeObserver(allinea);
   observer.observe(slot);
-  const mutazioni = new MutationObserver(allinea);
-  mutazioni.observe(document.getElementById('workspace'), { attributes: true, subtree: true, attributeFilter: ['class'] });
+
+  // Osserva solo i nodi strutturali del layout Split-View (`#workspace`,
+  // `.split-container`, `.split-pane`), evitando `subtree: true` su `#workspace`.
+  const workspaceEl = document.getElementById('workspace');
+  const paneEl = slot.closest?.('.split-pane') || null;
+  let containerOsservato = null;
+  const osservaStruttura = () => {
+    mutazioni.disconnect();
+    if (workspaceEl) mutazioni.observe(workspaceEl, { attributes: true, attributeFilter: ['class', 'hidden'], childList: true });
+    if (paneEl) mutazioni.observe(paneEl, { attributes: true, attributeFilter: ['class', 'hidden'] });
+    containerOsservato = slot.closest?.('.split-container') || null;
+    if (containerOsservato) mutazioni.observe(containerOsservato, { attributes: true, attributeFilter: ['class', 'hidden'] });
+  };
+  const mutazioni = new MutationObserver(() => {
+    const corrente = slot.closest?.('.split-container') || null;
+    if (corrente !== containerOsservato) osservaStruttura();
+    allinea();
+  });
+  osservaStruttura();
+
+  const sincronizzaMotion = () => {
+    const doc = frame.contentDocument;
+    if (!doc?.documentElement || !descriptor.ready) return;
+    const motion = document.documentElement.getAttribute('data-motion');
+    if (motion) doc.documentElement.setAttribute('data-motion', motion);
+    else doc.documentElement.removeAttribute('data-motion');
+  };
+  let ultimaFirmaTema = null;
   const tema = () => {
     const doc = frame.contentDocument;
     if (!doc?.documentElement || !descriptor.ready) return;
+    sincronizzaMotion();
+    const stileCustom = document.getElementById('codedb-tema-custom');
+    const firma = [
+      document.documentElement.getAttribute('data-theme') || '',
+      document.documentElement.getAttribute('data-theme-custom') || '',
+      document.documentElement.getAttribute('style') || '',
+      stileCustom?.textContent || '',
+    ].join('\0');
+    if (firma === ultimaFirmaTema) return;
+    ultimaFirmaTema = firma;
     for (const name of ['data-theme', 'data-theme-custom']) {
       const value = document.documentElement.getAttribute(name);
       if (value) doc.documentElement.setAttribute(name, value); else doc.documentElement.removeAttribute(name);
@@ -140,9 +206,42 @@ export function creaRuntimePane(pane, slot, onFocus, onClose, onContext) {
     style.textContent = ':root[data-theme]{' + [...computed].filter(k => k.startsWith('--') && /^(#|rgba?\(|hsla?\(|oklch\(|color-mix\(|transparent)/.test(computed.getPropertyValue(k).trim())).map(k => `${k}:${computed.getPropertyValue(k)};`).join('') + '}';
     doc.dispatchEvent(new CustomEvent('codedb:tema'));
   };
-  const themeObserver = new MutationObserver(tema);
-  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-theme-custom', 'style'] });
-  themeObserver.observe(document.head, { childList: true, subtree: true, characterData: true });
+  // Osserva gli attributi tema/motion su `documentElement` e solo il foglio
+  // `<style id="codedb-tema-custom">`, ignorando le altre mutazioni di `<head>`.
+  let customStyleOsservato = null;
+  const customStyleObserver = new MutationObserver(() => tema());
+  const aggiornaOsservatoreStileCustom = () => {
+    const el = document.getElementById('codedb-tema-custom');
+    if (el === customStyleOsservato) return;
+    customStyleObserver.disconnect();
+    customStyleOsservato = el;
+    if (el) customStyleObserver.observe(el, { childList: true, characterData: true, subtree: true });
+  };
+  const themeObserver = new MutationObserver((records) => {
+    let soloMotion = true;
+    let rilevante = false;
+    for (const r of records) {
+      if (r.type === 'attributes') {
+        rilevante = true;
+        if (r.attributeName !== 'data-motion') soloMotion = false;
+      } else if (r.type === 'childList') {
+        const toccaCustom = [...(r.addedNodes || []), ...(r.removedNodes || [])]
+          .some((n) => n && n.id === 'codedb-tema-custom');
+        if (toccaCustom) {
+          aggiornaOsservatoreStileCustom();
+          rilevante = true;
+          soloMotion = false;
+        }
+      }
+    }
+    if (!rilevante) return;
+    if (soloMotion) sincronizzaMotion();
+    else tema();
+  });
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-theme-custom', 'data-motion', 'style'] });
+  if (document.head) themeObserver.observe(document.head, { childList: true });
+  aggiornaOsservatoreStileCustom();
+  document.addEventListener('codedb:tema', tema);
   descriptor.onReady = () => { tema(); descriptor.setView(pane.view || 'data'); allinea(); ready(true); };
   return {
     frame, allinea,
@@ -154,12 +253,17 @@ export function creaRuntimePane(pane, slot, onFocus, onClose, onContext) {
     writing() { return writes > 0 || !!descriptor.writing?.(); },
     dispose() {
       disposed = true;
+      if (rafAllinea && typeof cancelAnimationFrame === 'function') {
+        cancelAnimationFrame(rafAllinea);
+        rafAllinea = 0;
+      }
       ready(false);
       for (const [runId, event] of runs) socket.emit(event === 'script:execute' ? 'script:abort' : 'query:cancel', { tabId: pane.tabId, runId });
       socket.emit('collection:unwatch', { tabId: pane.tabId, watchId: pane.id });
       for (const [event, , fn] of listeners) socket.off(event, fn);
-      observer.disconnect(); mutazioni.disconnect(); themeObserver.disconnect(); frame.remove();
-      document.removeEventListener('scroll', allinea, true);
+      observer.disconnect(); mutazioni.disconnect(); themeObserver.disconnect(); customStyleObserver.disconnect(); frame.remove();
+      document.removeEventListener('scroll', onScroll, true);
+      document.removeEventListener('codedb:tema', tema);
     },
   };
 }

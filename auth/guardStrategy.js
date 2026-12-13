@@ -22,7 +22,7 @@
 const {
   METHOD_CAPABILITY, CAPABILITY_LABEL, DDL_AUTH_CAPABILITIES, SQL_DDL_AUTHORIZED,
   analyzeSql, isFileIoSql,
-  analyzeMongoPipeline, assertNoMongoServerJs, matchesAny, shellWriteCapabilities,
+  analyzeMongoPipeline, assertNoMongoServerJs, isPlainMongoDocument, matchesAny, shellWriteCapabilities,
 } = require('./capabilities');
 const { can, scopeFor, canWholeConnection } = require('./permissions');
 const { stripSqlNoise } = require('../db/sqlText');
@@ -85,6 +85,14 @@ function resolveAuthorization(spec, strategy, args) {
       readTargets.push(...analysis.readTargets);
     }
     return { capabilities: ['read'], mongoPipeline: { write: false, readTargets, targets: [] } };
+  }
+  if (spec.kind === 'explain') {
+    const isSql = strategy.type && strategy.type !== 'mongodb';
+    if (isSql && payload.mode === 'aggregate') {
+      const sql = analyzeSql(payload.pipeline);
+      return { capabilities: sql.capabilities, sql, explainSql: true };
+    }
+    return { capabilities: ['read'] };
   }
   // Scritture della shell da uno script: findOneAndUpdate/Delete restituiscono
   // anche il documento e richiedono read oltre alla capability mutativa.
@@ -167,8 +175,12 @@ function assertSafeMongoFieldPath(value, label = 'Campo MongoDB') {
 function validateMongoOperation(method, payload, authorization) {
   const fields = MONGO_SERVER_JS_FIELDS[method] || [];
   for (const field of fields) {
-    if (payload[field] != null && payload[field] !== '') {
-      assertNoMongoServerJs(payload[field], field === 'pipeline' ? 'Pipeline MongoDB' : 'Filtro MongoDB');
+    const raw = payload[field];
+    if (raw != null && (typeof raw !== 'string' || raw.trim() !== '')) {
+      const parsed = assertNoMongoServerJs(raw, field === 'pipeline' ? 'Pipeline MongoDB' : 'Filtro MongoDB');
+      if (field === 'filter' && parsed !== null && !isPlainMongoDocument(parsed)) {
+        throw new Error('Filtro MongoDB non valido: inserisci un oggetto documento tra graffe (es. { "campo": "valore" }).');
+      }
     }
   }
   if (method === 'collectionExplain' && payload.mode === 'aggregate') {
@@ -298,7 +310,8 @@ function guardStrategy(strategy, ctx) {
         let authorization;
         try {
           authorization = resolveAuthorization(spec, target, args);
-          if (authorization.sql && authorization.sql.executableComment && !(target.type === 'mysql' && canWholeConnection(principal, connName, 'manage'))) {
+          if (authorization.sql && authorization.sql.executableComment
+              && (authorization.explainSql || !(target.type === 'mysql' && canWholeConnection(principal, connName, 'manage')))) {
             throw new Error('I commenti SQL eseguibili /*! … */ e /*M! … */ non sono consentiti in SQL Raw.');
           }
           if (authorization.sql && authorization.sql.multipleStatements) {
@@ -481,7 +494,7 @@ function guardStrategy(strategy, ctx) {
                 'chiedi un grant senza limiti di ambito.'
               );
             }
-            assertScopedClauses(args[2]);
+            assertScopedClauses(args[2], { dbms: target.type });
             // SQL Raw: lo scope era confrontato con un bersaglio DEDOTTO (una
             // regex sul primo FROM, o il `coll` scelto dal client quando il FROM
             // non c'era), mentre la stringa veniva eseguita verbatim — le

@@ -31,6 +31,7 @@ export interface BottomSheetProps {
   onDetentChange?: (index: number) => void;
   closeLabel?: string;
   className?: string;
+  pinnedFooter?: ReactNode;
   children: ReactNode;
 }
 
@@ -82,7 +83,7 @@ export function BottomSheet({ trigger, container, open: openProp, defaultOpen = 
   </DialogPrimitive.Root>;
 }
 
-function Sheet({ title, description, fitContent = false, detents = [.45, .92], initialDetent = 0, onDetentChange, closeLabel = "Chiudi", className, children, onDismiss, onCloseAutoFocus, onEscapeKeyDown, onOpenAutoFocus, onPointerDownOutside, dismissible = true }: Omit<BottomSheetProps, "trigger" | "open" | "defaultOpen" | "onOpenChange"> & { onDismiss: () => void }) {
+function Sheet({ title, description, fitContent = false, detents = [.45, .92], initialDetent = 0, onDetentChange, closeLabel = "Chiudi", className, pinnedFooter, children, onDismiss, onCloseAutoFocus, onEscapeKeyDown, onOpenAutoFocus, onPointerDownOutside, dismissible = true }: Omit<BottomSheetProps, "trigger" | "open" | "defaultOpen" | "onOpenChange"> & { onDismiss: () => void }) {
   const [isPresent, safeToRemove] = usePresence();
   const reduced = useReducedMotion() ?? false;
   const detentKey = fitContent ? "1" : detents.join(",");
@@ -324,6 +325,25 @@ function Sheet({ title, description, fitContent = false, detents = [.45, .92], i
   const expanded = detent === top;
   const style = { y, opacity: presence, "--sheet-max": stops[top], "--sheet-extension": `${EXTENSION}px` } as unknown as CSSProperties;
 
+  const sheetSurface = <motion.div ref={sheetRef} tabIndex={pinnedFooter ? -1 : undefined} className={[styles.sheet, className].filter(Boolean).join(" ")} style={style} data-expanded={expanded ? "" : undefined} data-fit-content={fitContent ? "" : undefined} data-has-pinned-footer={pinnedFooter ? "" : undefined} onKeyDown={sheetKey}>
+    <div className={styles.header} onPointerDown={headerDown} onPointerMove={headerMove} onPointerUp={headerUp} onPointerCancel={cancelDrag} onLostPointerCapture={event => { if (event.target === event.currentTarget) cancelDrag(); }}>
+      {fitContent ? <span className={styles.compactGrabber} aria-hidden="true"><span className={styles.grabberBar} /></span> : <button type="button" className={styles.grabber} data-grabber="" aria-label={expanded ? "Riduci pannello" : "Espandi pannello"} aria-expanded={expanded} onClick={grabberClick} onKeyDown={grabberKey}>
+        <span className={styles.grabberBar} aria-hidden="true" />
+      </button>}
+      <div className={styles.headRow}>
+        <div className={styles.headText} data-sheet-head-text="">
+          <DialogPrimitive.Title className={styles.title}>{title}</DialogPrimitive.Title>
+          {description ? <DialogPrimitive.Description className={styles.description}>{description}</DialogPrimitive.Description> : null}
+        </div>
+        {dismissible && <DialogPrimitive.Close className={styles.close} aria-label={closeLabel}>
+          <X size={16} strokeWidth={1.75} aria-hidden="true" />
+        </DialogPrimitive.Close>}
+      </div>
+    </div>
+    <motion.div ref={bodyRef} className={styles.body} style={{ marginBottom: fitContent ? 0 : hiddenBody }} onFocus={bodyFocus}>{children}</motion.div>
+    <span className={styles.srOnly} role="status" aria-live="polite">{announcement}</span>
+  </motion.div>;
+
   return <>
     <DialogPrimitive.Overlay asChild forceMount>
       <motion.div className={styles.overlay} style={{ opacity: backdrop }} />
@@ -338,24 +358,7 @@ function Sheet({ title, description, fitContent = false, detents = [.45, .92], i
       
       onPointerDownOutside={event => { onPointerDownOutside?.(event); const { present, at } = presenceChange.current; if (!dismissible || !present || event.detail.originalEvent.timeStamp < at) event.preventDefault(); }}
     >
-      <motion.div ref={sheetRef} className={[styles.sheet, className].filter(Boolean).join(" ")} style={style} data-expanded={expanded ? "" : undefined} data-fit-content={fitContent ? "" : undefined} onKeyDown={sheetKey}>
-        <div className={styles.header} onPointerDown={headerDown} onPointerMove={headerMove} onPointerUp={headerUp} onPointerCancel={cancelDrag} onLostPointerCapture={event => { if (event.target === event.currentTarget) cancelDrag(); }}>
-          {fitContent ? <span className={styles.compactGrabber} aria-hidden="true"><span className={styles.grabberBar} /></span> : <button type="button" className={styles.grabber} data-grabber="" aria-label={expanded ? "Riduci pannello" : "Espandi pannello"} aria-expanded={expanded} onClick={grabberClick} onKeyDown={grabberKey}>
-            <span className={styles.grabberBar} aria-hidden="true" />
-          </button>}
-          <div className={styles.headRow}>
-            <div className={styles.headText}>
-              <DialogPrimitive.Title className={styles.title}>{title}</DialogPrimitive.Title>
-              {description ? <DialogPrimitive.Description className={styles.description}>{description}</DialogPrimitive.Description> : null}
-            </div>
-            {dismissible && <DialogPrimitive.Close className={styles.close} aria-label={closeLabel}>
-              <X size={16} strokeWidth={1.75} aria-hidden="true" />
-            </DialogPrimitive.Close>}
-          </div>
-        </div>
-        <motion.div ref={bodyRef} className={styles.body} style={{ marginBottom: fitContent ? 0 : hiddenBody }} onFocus={bodyFocus}>{children}</motion.div>
-        <span className={styles.srOnly} role="status" aria-live="polite">{announcement}</span>
-      </motion.div>
+      {pinnedFooter ? <div className={styles.dialogLayer}>{sheetSurface}<div className={styles.pinnedFooter}>{pinnedFooter}</div></div> : sheetSurface}
     </DialogPrimitive.Content>
   </>;
 }

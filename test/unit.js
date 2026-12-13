@@ -29,6 +29,8 @@ console.log('--- Test Unitari CodeDB ---');
   await require('./unit-import-sql');
   await require('./unit-import-limiti');
   await require('./unit-transfer-types');
+  await require('./unit-transfer-manager');
+  await require('./unit-transfers-state');
   await require('./unit-query-senza-limite');
   await require('./unit-sql-integrita-righe');
   await require('./unit-insert-values');
@@ -36,6 +38,7 @@ console.log('--- Test Unitari CodeDB ---');
   await require('./unit-architettura-modulare');
   await require('./unit-creazione-collection');
   await require('./unit-conteggi-navigatore');
+  await require('./unit-ricerca-clear');
   await require('./unit-ssh-keys');
   await require('./unit-ssh-ppk');
   await require('./unit-ssh-kdf');
@@ -1395,6 +1398,7 @@ console.log('--- Test Unitari CodeDB ---');
   await require('./unit-audit-serializzato');
   await require('./unit-audit-configurabile');
   await require('./unit-mcp-settings');
+  await require('./unit-app-settings');
   await require('./unit-mcp-panel-api');
   await require('./unit-mcp-monitor');
   require('./unit-mcp-conferme-quota');
@@ -1632,6 +1636,18 @@ console.log('--- Test Unitari CodeDB ---');
   // Ogni database/schema distruttivo E2E porta il marcatore casuale della
   // fixture, richiede un flag esplicito e viene eliminato solo dal suo registro.
   await require('./unit-e2e-targets');
+
+  // Test 29-bis: regressioni sicurezza P0 dall'audit (PG READ ONLY/extended,
+  // sqlClause PG backslash, collectionExplain, apikeys tenantAdmin, sqlTables, keepPasswordFrom).
+  await require('./unit-audit-p0');
+  await require('./unit-audit-p1-p2');
+
+  // Test 29-ter: regressioni complete dall'audit della piattaforma
+  // (sicurezza/lexer, funzionalità DB/UI, lifecycle/concorrenza, design/WCAG/a11y).
+  await require('./unit-audit-security');
+  await require('./unit-audit-functional');
+  await require('./unit-audit-lifecycle');
+  await require('./unit-audit-design');
 
   // Test 29: Barriere all'avvio quando l'istanza esce dal loopback — proxy
   // HTTPS e autenticazione sono due dichiarazioni distinte (CDB-A06).

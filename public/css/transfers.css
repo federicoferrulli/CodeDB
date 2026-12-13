@@ -1,0 +1,330 @@
+/* ==========================================================================
+   CodeDB — Pannello Trasferimenti stile Google Drive
+   Usa esclusivamente CSS Custom Properties di tokens.css / arc-theme.css.
+   ========================================================================== */
+
+.transfers-tray {
+  position: fixed;
+  right: calc(var(--sar, 0px) + var(--space-lg));
+  bottom: calc(var(--area-bottom, 0px) + var(--nav-mobile, 0px) + var(--space-lg));
+  width: min(420px, calc(var(--area-larghezza, 100vw) - 2 * var(--space-lg)));
+  max-height: min(460px, calc(var(--area-altezza, 100dvh) - var(--nav-mobile, 0px) - 2 * var(--space-lg)));
+  display: flex;
+  flex-direction: column;
+  background: var(--surface-raised, var(--bg-elevated));
+  color: var(--foreground, var(--fg));
+  border: 1px solid var(--border-2, var(--border));
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow-lg);
+  z-index: 820;
+  overflow: hidden;
+  font-size: 13px;
+}
+
+.transfers-tray.hidden {
+  display: none;
+}
+
+.transfers-tray.collapsed .transfers-tray-body {
+  display: none;
+}
+
+.transfers-tray-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-sm);
+  padding: 10px var(--space-md);
+  background: var(--surface, var(--bg-surface));
+  border-bottom: 1px solid var(--border-subtle, var(--border));
+}
+
+.transfers-tray.collapsed .transfers-tray-header {
+  border-bottom: none;
+}
+
+.transfers-tray-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+  min-width: 0;
+  font-weight: 600;
+}
+
+.transfers-tray-heading span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.transfers-tray-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2xs);
+  flex-shrink: 0;
+}
+
+.transfers-global-progress {
+  height: 3px;
+  width: 100%;
+  background: var(--surface-muted, var(--bg-4));
+  overflow: hidden;
+}
+
+.transfers-global-progress.hidden {
+  display: none;
+}
+
+.transfers-global-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+.transfers-global-progress.indeterminate .transfers-global-fill {
+  animation: transfers-indeterminate 1.4s infinite ease-in-out;
+}
+
+.transfers-tray-body {
+  overflow-y: auto;
+  padding: var(--space-xs);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.transfer-row {
+  background: var(--surface, var(--bg-surface));
+  border: 1px solid var(--border-subtle, var(--border));
+  border-radius: var(--radius-lg);
+  padding: var(--space-sm) 10px;
+}
+
+.transfer-row-main {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.transfer-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-md);
+  background: var(--surface-muted, var(--bg-4));
+  color: var(--accent-fg);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.transfer-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.transfer-title-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+
+.transfer-label {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.transfer-badge {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 1px var(--space-xs);
+  border-radius: var(--radius-full);
+  background: var(--bg-2);
+  color: var(--fg-dim);
+  flex-shrink: 0;
+}
+
+.transfer-badge.status-in_corso {
+  background: var(--accent-soft);
+  color: var(--accent-fg);
+}
+
+.transfer-badge.status-completato {
+  background: var(--status-ok-bg);
+  color: var(--status-ok);
+}
+
+.transfer-badge.status-fallito {
+  background: var(--danger-bg);
+  color: var(--danger);
+}
+
+.transfer-badge.status-in_pausa {
+  background: var(--warning-bg);
+  color: var(--warning);
+}
+
+.transfer-meta {
+  font-size: 11.5px;
+  color: var(--fg-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+.transfer-progress-track {
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--surface-muted, var(--bg-4));
+  margin: var(--space-xs) 0 var(--space-2xs);
+  overflow: hidden;
+}
+
+.transfer-progress-bar {
+  height: 100%;
+  background: var(--accent);
+  border-radius: var(--radius-full);
+  transition: width 0.2s ease;
+}
+
+.transfer-row.status-completato .transfer-progress-bar {
+  background: var(--status-ok);
+}
+
+.transfer-row.status-fallito .transfer-progress-bar {
+  background: var(--danger);
+}
+
+.transfer-row.status-in_pausa .transfer-progress-bar {
+  background: var(--warning);
+}
+
+.transfer-progress-track.indeterminate .transfer-progress-bar {
+  animation: transfers-indeterminate 1.4s infinite ease-in-out;
+}
+
+.transfer-stats {
+  font-size: 11.5px;
+  color: var(--fg-dim);
+}
+
+.transfer-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.btn-icon-sm {
+  padding: var(--space-2xs);
+  min-width: 26px;
+  min-height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.transfer-details {
+  margin-top: var(--space-sm);
+  padding-top: var(--space-sm);
+  border-top: 1px solid var(--border-subtle, var(--border));
+  font-size: 12px;
+}
+
+.transfer-warning {
+  color: var(--warning);
+  margin: 0 0 var(--space-xs);
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-xs);
+}
+
+.transfer-warning svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.transfer-error {
+  color: var(--danger);
+  margin: 0 0 var(--space-xs);
+}
+
+.transfer-kv {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2xs) var(--space-md);
+  margin: 0;
+}
+
+.transfer-kv div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-xs);
+}
+
+.transfer-kv dt {
+  color: var(--fg-dim);
+}
+
+.transfer-kv dd {
+  margin: 0;
+  font-weight: 600;
+}
+
+.transfer-errors-list {
+  margin: var(--space-xs) 0 0;
+  padding-left: var(--space-lg);
+  color: var(--danger);
+}
+
+.transfer-cleanup-btn {
+  margin-top: var(--space-sm);
+}
+
+@keyframes transfers-indeterminate {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
+
+/* Su desktop notifiche e toast scorrono a sinistra del pannello trasferimenti. */
+@media (min-width: 901px) {
+  body:has(#transfers-tray:not(.hidden)) > #feedback-container,
+  body:has(#transfers-tray:not(.hidden)) > #toast-container.arc-notifications {
+    right: calc(var(--sar, 0px) + 452px);
+  }
+}
+
+/* Su schermi stretti il pannello resta sopra la bottom nav senza tagliare le notifiche. */
+@media (max-width: 900px) {
+  .transfers-tray {
+    right: calc(var(--sar, 0px) + var(--space-sm));
+    left: calc(var(--sal, 0px) + var(--space-sm));
+    bottom: calc(var(--area-bottom, 0px) + var(--nav-mobile, 0px) + var(--space-sm));
+    width: auto;
+    max-height: min(60dvh, calc(var(--area-altezza, 100dvh) - var(--nav-mobile, 0px) - 2 * var(--space-lg)));
+  }
+
+  body:has(> #feedback-container > .feedback-host) .transfers-tray {
+    bottom: calc(var(--area-bottom, 0px) + var(--nav-mobile, 0px) + var(--altezza-notifiche, 0px) + var(--space-md));
+  }
+}
+
+/* Bersagli touch conformi a --touch-target-min (44x44px). */
+@media (max-width: 900px), (pointer: coarse) {
+  .transfers-tray .btn-icon-sm {
+    min-width: var(--touch-target-min);
+    min-height: var(--touch-target-min);
+    padding: var(--space-sm);
+  }
+
+  .transfers-tray .transfer-actions .btn-sm {
+    min-height: var(--touch-target-min);
+  }
+}

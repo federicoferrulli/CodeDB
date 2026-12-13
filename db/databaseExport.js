@@ -3,6 +3,7 @@
 // Un solo esecutore per i due formati: il piano decide il perimetro, il sink
 // riceve piccoli blocchi e pubblica il file soltanto dopo tutte le verifiche.
 const { randomUUID } = require('crypto');
+const { errorePausa, erroreAnnullamento, isTransferPausedError } = require('./transferManager');
 const { quotaSempre } = require('./identificatori');
 const { readSchemaObjects } = require('./schemaObjects');
 const { verificaImpronta } = require('./pianoComune');
@@ -143,7 +144,7 @@ async function scriviLargeObjectPg({ oid, size, chunks }, riusa, send) {
   }
 }
 
-async function esportaDatabase({ strategy, plan, write, progress = () => {}, check = () => {} }) {
+async function esportaDatabase({ strategy, plan, write, progress = () => {}, check = () => {}, control = null }) {
   verificaImpronta(plan);
   if (!['codedb-json', 'sql', 'mongosh'].includes(plan.formato)) throw new Error('Formato di export non supportato.');
   const mongo = plan.dbType === 'mongodb';
@@ -157,8 +158,10 @@ async function esportaDatabase({ strategy, plan, write, progress = () => {}, che
   const q = n => quotaSempre(n, plan.dbType);
   const tables = plan.oggetti.filter(o => o.tipo === 'tabella' || o.tipo === 'collection');
   const modoRighe = plan.opzioniSql?.righe || 'insert';
-  const existingFks = [];
-  let nuoveTabelle = new Map();
+  const cp = control?.getCheckpoint?.() || null;
+  const resuming = Boolean(cp && cp.started);
+  const existingFks = resuming ? cp.existingFks : [];
+  let nuoveTabelle = resuming ? cp.nuoveTabelle : new Map();
   const mysql = plan.dbType === 'mysql';
   const literal = value => letterale(value, mysql);
   const ddlCondizionale = (ddl, condizione) => seRichiesto(ddl, condizione, { mysql, literal, statement });
@@ -170,9 +173,10 @@ async function esportaDatabase({ strategy, plan, write, progress = () => {}, che
   let mongoRead;
   let st = strategy;
   let started = false;
-  let rows = 0;
-  const largeObjectIds = new Set();
-  const send = async text => { check(); await write(text); };
+  let rows = resuming ? Number(cp.rows || 0) : 0;
+  let snapshotSpezzato = Boolean(cp && cp.snapshotSpezzato);
+  const largeObjectIds = new Set(resuming ? (cp.largeObjectIds || []) : []);
+  const send = async text => { check(); if (control?.isCancelled?.()) throw erroreAnnullamento(); await write(text); };
   try {
     if (mongo) mongoRead = await require('./mongoTopologia').apriLettura(strategy.client);
     if (!mongo) {
@@ -200,11 +204,26 @@ async function esportaDatabase({ strategy, plan, write, progress = () => {}, che
       }
     }
     const sqlPgSuEsistente = vincoliNativi && plan.dbType === 'postgresql';
+    let objects, partizioni, indiciPartizioni, ddlAccessoria, catalogoMongo, meta;
+    if (resuming) {
+      objects = cp.objects;
+      partizioni = cp.partizioni;
+      indiciPartizioni = cp.indiciPartizioni || new Map();
+      catalogoMongo = cp.catalogoMongo;
+      meta = cp.meta;
+      ddlAccessoria = (ddl, table) => {
+        if (indiciPartizioni.size && /^CREATE (?:UNIQUE )?INDEX\b/i.test(ddl)) {
+          const indice = indiciPartizioni.get(require('./artefatti').estraiBersaglio(ddl).object.name);
+          if (indice) ddl = indicePartizione(ddl, table, indice, { schema: db, q, literal });
+        }
+        return ddlCondizionale(ddl, nuoveTabelle.get(table));
+      };
+    } else {
     const allObjects = await readSchemaObjects(st, plan.dbType, db, { statoSequenze: sqlPgSuEsistente });
-    const objects = oggettiSelezionati(allObjects, plan);
-    const partizioni = !mysql && vincoliNativi
+    objects = oggettiSelezionati(allObjects, plan);
+    partizioni = !mysql && vincoliNativi
       ? await require('./pg-partizioni').catalogoPartizioni((s, p) => conn.query(s, p), db) : new Map();
-    const indiciPartizioni = new Map();
+    indiciPartizioni = new Map();
     if (partizioni.size) {
       const indici = await conn.query(`SELECT f.relname AS figlio, p.relname AS nome, pn.nspname AS schema
         FROM pg_catalog.pg_inherits h JOIN pg_catalog.pg_class f ON f.oid=h.inhrelid
@@ -212,7 +231,7 @@ async function esportaDatabase({ strategy, plan, write, progress = () => {}, che
         JOIN pg_catalog.pg_namespace pn ON pn.oid=p.relnamespace WHERE n.nspname=$1 AND f.relkind IN ('i','I')`, [db]);
       for (const indice of indici.rows) indiciPartizioni.set(indice.figlio, indice);
     }
-    const ddlAccessoria = (ddl, table) => {
+    ddlAccessoria = (ddl, table) => {
       if (indiciPartizioni.size && /^CREATE (?:UNIQUE )?INDEX\b/i.test(ddl)) {
         const indice = indiciPartizioni.get(require('./artefatti').estraiBersaglio(ddl).object.name);
         if (indice) ddl = indicePartizione(ddl, table, indice, { schema: db, q, literal });
@@ -232,7 +251,6 @@ async function esportaDatabase({ strategy, plan, write, progress = () => {}, che
         throw new Error(`L'oggetto "${o.nome}" non esiste più: ricreare il piano di export.`);
       }
     }
-    let catalogoMongo;
     if (mongo) {
       const infos = await st.client.db(db).listCollections({}, { promoteValues: false, bsonRegExp: true }).toArray();
       catalogoMongo = new Map(infos.map(o => [o.name, o]));
@@ -254,7 +272,7 @@ async function esportaDatabase({ strategy, plan, write, progress = () => {}, che
         || plan.oggetti.some(o => o.id === `sequenza:${s.name}` && o.struttura));
       if (sqlPgSuEsistente) for (const s of objects.sequenceValues) s.tabella = owners.get(s.name);
     }
-    const meta = new Map();
+    meta = new Map();
     for (const t of tables) {
       check();
       let ddl = null, indexes = null, postDdl = [];
@@ -395,30 +413,55 @@ async function esportaDatabase({ strategy, plan, write, progress = () => {}, che
         creato: new Date().toISOString(), consistenza: mongoRead?.coerenza.avviso || plan.consistenza,
         objects: mongo ? require('./codecFedele').serializeConservativo(objects) : objects }).slice(0, -1) + ',"collections":[\n');
     }
+    }
     const perId = new Map(tables.map(t => [t.id, t]));
     const tabelleDaScrivere = vincoliNativi ? plan.ordine.dati.map(id => perId.get(id)) : tables;
-    for (let i = 0; i < tabelleDaScrivere.length; i++) {
+    const startIdx = resuming ? Math.max(0, Number(cp.tableIndex || 0)) : 0;
+    for (let i = startIdx; i < tabelleDaScrivere.length; i++) {
       const t = tabelleDaScrivere[i], m = meta.get(t.id);
-      if (json) {
+      const ripresaTabella = resuming && i === startIdx && cp.inTable;
+      if (json && !ripresaTabella) {
         const { info: _info, ...header } = m;
         if (mongo) header.encoding = mongoBson.ENCODING;
         await send((i ? ',\n' : '') + JSON.stringify(header).slice(0, -1) + ',"docs":[');
       }
-      let count = 0;
+      let count = ripresaTabella ? Number(cp.countInTable || 0) : 0;
+      const salvaPausa = (inTable, countInTable) => {
+        snapshotSpezzato = true;
+        control?.saveCheckpoint?.({
+          started: true,
+          tableIndex: i,
+          inTable,
+          countInTable,
+          rows,
+          largeObjectIds: [...largeObjectIds],
+          snapshotSpezzato: true,
+          meta, objects, partizioni, indiciPartizioni, catalogoMongo, existingFks, nuoveTabelle,
+        });
+        control?.addWarning?.('Snapshot spezzato dalla pausa: i dati esportati potrebbero riflettere scritture intermedie.');
+        throw errorePausa();
+      };
+      if (control?.isPaused?.() && !ripresaTabella) salvaPausa(false, 0);
       if (t.dati) {
         if (mongo) {
           const collection = st.client.db(db).collection(t.nome);
           const expected = await collection.countDocuments({}, mongoRead.options);
-          const cursor = collection.find({}, { raw: true, ...mongoRead.options }).batchSize(100);
+          let cursor = collection.find({}, { raw: true, ...mongoRead.options });
+          if (ripresaTabella && count > 0 && typeof cursor.skip === 'function') cursor = cursor.skip(count);
+          cursor = cursor.batchSize(100);
           try {
             for await (const doc of cursor) {
+              if (control?.isCancelled?.()) throw erroreAnnullamento();
+              if (control?.isPaused?.()) salvaPausa(true, count);
               await send(scriptMongo ? documentoMongosh(doc, t.nome, catalogoMongo.get(t.nome).type === 'timeseries')
                 : (count ? ',\n' : '') + JSON.stringify(mongoBson.encode(doc)));
               count++;
               if (count % 100 === 0) progress({ collection: t.nome, rows: rows + count });
             }
           } finally { await cursor.close(); }
-          if (count !== expected || count !== await collection.countDocuments({}, mongoRead.options)) throw new Error(`"${t.nome}": conteggio cambiato durante l'export. Ripetere senza scritture concorrenti.`);
+          if (!snapshotSpezzato && (count !== expected || count !== await collection.countDocuments({}, mongoRead.options))) {
+            throw new Error(`"${t.nome}": conteggio cambiato durante l'export. Ripetere senza scritture concorrenti.`);
+          }
         } else {
           const table = `${q(db)}.${q(t.nome)}`;
           // Ogni partizione esporta le proprie righe fisiche. Se si legge
@@ -441,23 +484,41 @@ async function esportaDatabase({ strategy, plan, write, progress = () => {}, che
             count++;
             if (count % 100 === 0) progress({ collection: t.nome, rows: rows + count });
           };
+          const ordCols = m.info.primaria?.length ? m.info.primaria
+            : (m.info.identity?.columns?.length ? m.info.identity.columns : []);
+          const orderBy = ordCols.length ? ` ORDER BY ${ordCols.map(c => q(c)).join(', ')}` : '';
+          const offsetClause = ripresaTabella && count > 0 ? ` OFFSET ${count}` : '';
           if (mysql) {
-            const stream = conn.connection.query(`SELECT ${projection} FROM ${table}`).stream({ highWaterMark: 100 });
-            try { for await (const row of stream) await consume(row); }
-            finally { stream.destroy(); }
+            const limitClause = ripresaTabella && count > 0 ? ` LIMIT 18446744073709551615 OFFSET ${count}` : '';
+            const stream = conn.connection.query(`SELECT ${projection} FROM ${table}${orderBy}${limitClause}`).stream({ highWaterMark: 100 });
+            try {
+              for await (const row of stream) {
+                if (control?.isCancelled?.()) throw erroreAnnullamento();
+                if (control?.isPaused?.()) salvaPausa(true, count);
+                await consume(row);
+              }
+            } finally { stream.destroy(); }
           } else {
             await conn.query('SET LOCAL search_path TO pg_catalog');
-            await conn.query(`DECLARE codedb_export NO SCROLL CURSOR FOR SELECT ${projection} FROM ${origine}`);
+            await conn.query(`DECLARE codedb_export NO SCROLL CURSOR FOR SELECT ${projection} FROM ${origine}${orderBy}${offsetClause}`);
             try {
               for (;;) {
                 check();
+                if (control?.isCancelled?.()) throw erroreAnnullamento();
+                if (control?.isPaused?.()) salvaPausa(true, count);
                 const page = await conn.query('FETCH FORWARD 100 FROM codedb_export');
-                for (const row of page.rows) await consume(row);
+                for (const row of page.rows) {
+                  if (control?.isCancelled?.()) throw erroreAnnullamento();
+                  if (control?.isPaused?.()) salvaPausa(true, count);
+                  await consume(row);
+                }
                 if (!page.rows.length) break;
               }
             } finally { await conn.query('CLOSE codedb_export'); }
           }
-          if (count !== total) throw new Error(`"${t.nome}": esportate ${count} righe, attese ${total}.`);
+          if (!snapshotSpezzato && count !== total) {
+            throw new Error(`"${t.nome}": esportate ${count} righe, attese ${total}.`);
+          }
         }
       }
       rows += count;
@@ -528,7 +589,7 @@ async function esportaDatabase({ strategy, plan, write, progress = () => {}, che
       await send('}\n');
     }
     if (started) { await conn.query('COMMIT'); started = false; }
-    return { rows, collections: tables.length, views: objects.views.length };
+    return { rows, collections: tables.length, views: objects.views.length, snapshotSpezzato };
   } finally {
     await mongoRead?.close();
     if (started) await conn.query('ROLLBACK').catch(() => {});

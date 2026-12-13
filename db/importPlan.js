@@ -110,20 +110,25 @@ function annullata(signal) {
  * Orchestratore indipendente dal DBMS. L'adapter e' intenzionalmente piccolo:
  * rende testabile l'ordine delle barriere e lascia ai motori le garanzie reali.
  */
-async function eseguiPianoImport(plan, { adapter, signal = null, onProgress = () => {} } = {}) {
+async function eseguiPianoImport(plan, { adapter, signal = null, pauseGate = null, onProgress = () => {} } = {}) {
   verificaImpronta(plan);
   if (!adapter) throw new Error('Adapter del piano mancante.');
   if (typeof adapter.setSignal === 'function') adapter.setSignal(signal);
+  if (typeof adapter.setPauseGate === 'function') adapter.setPauseGate(pauseGate);
   let recovery = null;
   let staging = null;
   let stagingStarted = false;
   let targetMayBeMutated = false;
-  const phase = async (name, fn) => {
+  const phase = async (name, fn, { pausable = true } = {}) => {
     // Il recupero deve terminare anche quando l'utente annulla la promozione.
     if (name !== 'rollback') annullata(signal);
-    onProgress({ phase: name, status: 'in_corso', fingerprint: plan.fingerprint });
+    if (pausable && typeof pauseGate === 'function') {
+      await pauseGate();
+      annullata(signal);
+    }
+    onProgress({ phase: name, status: 'in_corso', pausable, fingerprint: plan.fingerprint });
     const result = await fn();
-    onProgress({ phase: name, status: 'completata', fingerprint: plan.fingerprint });
+    onProgress({ phase: name, status: 'completata', pausable, fingerprint: plan.fingerprint });
     return result;
   };
 
@@ -150,11 +155,12 @@ async function eseguiPianoImport(plan, { adapter, signal = null, onProgress = ()
       err.verification = staged || null;
       throw err;
     }
+    if (typeof adapter.setPauseGate === 'function') adapter.setPauseGate(null);
     await phase('promozione', () => {
       targetMayBeMutated = true;
       return adapter.promote(plan, staging, recovery);
-    });
-    const final = await phase('verifica_finale', () => adapter.verify(plan, 'destinazione', staging));
+    }, { pausable: false });
+    const final = await phase('verifica_finale', () => adapter.verify(plan, 'destinazione', staging), { pausable: false });
     if (!final || final.ok !== true || final.schemaObjects === false) {
       const err = new Error(
         'La verifica finale di dati, collezioni o oggetti di schema non e riuscita.'
@@ -186,7 +192,7 @@ async function eseguiPianoImport(plan, { adapter, signal = null, onProgress = ()
     }
     try {
       if (typeof adapter.setSignal === 'function') adapter.setSignal(null);
-      await phase('rollback', () => adapter.restore(plan, recovery, staging, err));
+      await phase('rollback', () => adapter.restore(plan, recovery, staging, err), { pausable: false });
       return congela({
         status: 'ripristinato_dopo_errore', fingerprint: plan.fingerprint,
         recovery, staging, error: err.message, verification: err.verification || null,

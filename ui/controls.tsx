@@ -25,9 +25,9 @@ export function initControls(scope: ParentNode = document, fieldsOnly = false) {
   host.hidden = true;
   document.body.append(host);
   const replacements: { old: HTMLElement; current: HTMLElement }[] = [];
-  const excluded = '#welcome, #placeholder, #settings-menu, #askinput-overlay';
+  const excluded = '#welcome, #placeholder, #conn-actions-menu, #settings-menu, #askinput-overlay';
   const controls = [...scope.querySelectorAll<HTMLButtonElement | HTMLInputElement | HTMLTextAreaElement>(fieldsOnly ? 'input, textarea' : 'button, input, textarea')]
-    .filter(node => !node.closest(excluded) && !node.closest('[data-arc-owned]') && !node.dataset.arcComponent && node.id !== 'conn-settings-btn'
+    .filter(node => !node.closest(excluded) && !node.closest('[data-arc-owned]') && !node.dataset.arcComponent && node.id !== 'conn-settings-btn' && node.id !== 'conn-menu-btn'
       && (!(node instanceof HTMLInputElement) || !['hidden', 'checkbox', 'radio', 'range', 'color'].includes(node.type)));
   if (!controls.length) { host.remove(); return; }
   const aliases: Record<string, string> = { class: 'className', tabindex: 'tabIndex', readonly: 'readOnly', autofocus: 'autoFocus', autocomplete: 'autoComplete', maxlength: 'maxLength', minlength: 'minLength', spellcheck: 'spellCheck', inputmode: 'inputMode' };

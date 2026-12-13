@@ -182,6 +182,12 @@ function createImportUploadRegistry({
       owned(uploadId, ownerId, actorId);
       discard(String(uploadId));
     },
+    aggiornaLimiti(next = {}) {
+      if (next.maxBytes != null) maxBytes = Number(next.maxBytes) || 64 * 1024 * 1024;
+      if (next.maxActive != null) maxActive = Number(next.maxActive) || 4;
+      if (next.maxPerOwner != null) maxPerOwner = Number(next.maxPerOwner) || 2;
+      if (next.maxTotalBytes != null) maxTotalBytes = Number(next.maxTotalBytes) || maxBytes;
+    },
   };
 }
 

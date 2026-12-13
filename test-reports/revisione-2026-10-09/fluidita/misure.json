@@ -2,123 +2,88 @@
   "scroll": {
     "righeAggiunte": 53,
     "righeRimosse": 52,
-    "longTasks": [
-      60,
-      53,
-      55,
-      59,
-      55,
-      50,
-      51,
-      50,
-      50,
-      55,
-      58,
-      56,
-      53,
-      59,
-      55,
-      53,
-      50,
-      53,
-      56,
-      51,
-      53,
-      55,
-      54,
-      51,
-      50,
-      53,
-      53,
-      55,
-      51,
-      50
-    ],
+    "longTasks": [],
     "frames": [
-      8.900000095367432,
-      17.399999618530273,
-      21.700000286102295,
-      27.799999713897705,
-      22.800000190734863,
-      23.300000190734863,
-      25.5,
-      24.5,
-      22,
-      63.69999980926514,
-      52.69999980926514,
-      59.10000038146973,
-      58.09999990463257,
-      55.90000009536743,
-      50.799999713897705,
-      51.90000009536743,
-      50.69999980926514,
-      49.30000019073486,
-      49.90000009536743,
-      49.69999980926514,
-      44.200000286102295,
-      54.299999713897705,
-      50.40000009536743,
-      57.90000009536743,
-      36,
-      50.40000009536743,
-      56.5,
-      54.5,
-      46.59999990463257,
-      59.40000009536743,
-      55.59999990463257,
-      54.799999713897705,
-      51.40000009536743,
-      43.200000286102295,
-      39,
-      38.5,
-      47.39999961853027,
-      48.200000286102295,
-      38.59999990463257,
-      48.30000019073486,
-      51.59999990463257,
-      57.19999980926514,
-      47.200000286102295,
-      52.09999990463257,
-      55.90000009536743,
-      54,
-      47.299999713897705,
-      54.200000286102295,
-      51.19999980926514,
-      51.40000009536743,
-      53.19999980926514,
-      54.5,
-      48.90000009536743,
-      51,
-      42.80000019073486,
-      57.89999961853027,
-      48.30000019073486,
-      44.40000009536743,
-      51.90000009536743,
-      52.39999961853027
+      1.2999999523162842,
+      27.900000035762787,
+      16.399999976158142,
+      16.30000001192093,
+      14.199999988079071,
+      16.69999998807907,
+      15,
+      16.100000023841858,
+      18.69999998807907,
+      30.600000023841858,
+      26.599999964237213,
+      27.900000035762787,
+      29.80000001192093,
+      25.69999998807907,
+      28,
+      25.69999998807907,
+      27.100000023841858,
+      31.19999998807907,
+      27.099999964237213,
+      29.200000047683716,
+      27.599999964237213,
+      29.100000023841858,
+      29,
+      25.899999976158142,
+      26.400000035762787,
+      28,
+      28.299999952316284,
+      26.700000047683716,
+      25.899999976158142,
+      29.80000001192093,
+      29,
+      27.399999976158142,
+      33.19999998807907,
+      28.600000023841858,
+      31.600000023841858,
+      31.69999998807907,
+      29.5,
+      29.599999964237213,
+      30.100000023841858,
+      31.30000001192093,
+      37.69999998807907,
+      32.5,
+      27.899999976158142,
+      32.200000047683716,
+      34.09999996423721,
+      43.30000001192093,
+      32,
+      28,
+      35,
+      32.89999997615814,
+      29.200000047683716,
+      30.599999964237213,
+      33.60000002384186,
+      28.69999998807907,
+      30.30000001192093,
+      36.30000001192093,
+      32.19999998807907,
+      30.899999976158142,
+      28.400000035762787,
+      29.899999976158142
     ]
   },
   "costiScroll": {
-    "LayoutCount": 62,
-    "RecalcStyleCount": 122,
-    "LayoutDuration": 0.34021399999999996,
-    "RecalcStyleDuration": 0.48815000000000003,
-    "ScriptDuration": 0.7526240000000001,
-    "TaskDuration": 2.915428
+    "LayoutCount": 52,
+    "RecalcStyleCount": 112,
+    "LayoutDuration": 0.081687,
+    "RecalcStyleDuration": 0.489298,
+    "ScriptDuration": 0.824862,
+    "TaskDuration": 1.67955
   },
   "tastiera": {
     "righeAggiunte": 0,
     "righeRimosse": 0,
-    "longTasks": [
-      56
-    ],
+    "longTasks": [],
     "frames": []
   },
   "mouse": {
     "righeAggiunte": 0,
     "righeRimosse": 0,
-    "longTasks": [
-      55
-    ],
+    "longTasks": [],
     "frames": []
   },
   "hot": [
@@ -126,151 +91,151 @@
       "nome": "(program)",
       "url": "",
       "riga": 0,
-      "campioni": 2210
+      "campioni": 823
     },
     {
       "nome": "(idle)",
       "url": "",
       "riga": 0,
-      "campioni": 580
-    },
-    {
-      "nome": "getBoundingClientRect",
-      "url": "",
-      "riga": 0,
-      "campioni": 124
-    },
-    {
-      "nome": "getPropertyValue",
-      "url": "",
-      "riga": 0,
-      "campioni": 116
-    },
-    {
-      "nome": "scrollIntoView",
-      "url": "",
-      "riga": 0,
-      "campioni": 114
-    },
-    {
-      "nome": "cellFromTd",
-      "url": "http://127.0.0.1:3185/js/cellselect.js",
-      "riga": 96,
-      "campioni": 72
-    },
-    {
-      "nome": "",
-      "url": "",
-      "riga": 1,
-      "campioni": 43
-    },
-    {
-      "nome": "",
-      "url": "http://127.0.0.1:3185/js/cellselect.js",
-      "riga": 161,
-      "campioni": 41
-    },
-    {
-      "nome": "querySelectorAll",
-      "url": "",
-      "riga": 0,
-      "campioni": 37
-    },
-    {
-      "nome": "cellFromTd",
-      "url": "http://127.0.0.1:3185/js/cellselect.js",
-      "riga": 96,
-      "campioni": 37
-    },
-    {
-      "nome": "cellFromTd",
-      "url": "http://127.0.0.1:3185/js/cellselect.js",
-      "riga": 96,
-      "campioni": 36
-    },
-    {
-      "nome": "(garbage collector)",
-      "url": "",
-      "riga": 0,
-      "campioni": 26
-    },
-    {
-      "nome": "zL",
-      "url": "http://127.0.0.1:3185/arc/ui.js",
-      "riga": 61,
-      "campioni": 25
-    },
-    {
-      "nome": "applica",
-      "url": "http://127.0.0.1:3185/js/cellselect.js",
-      "riga": 139,
-      "campioni": 24
-    },
-    {
-      "nome": "",
-      "url": "http://127.0.0.1:3185/js/cellselect.js",
-      "riga": 161,
-      "campioni": 21
-    },
-    {
-      "nome": "applica",
-      "url": "http://127.0.0.1:3185/js/cellselect.js",
-      "riga": 139,
-      "campioni": 20
+      "campioni": 626
     },
     {
       "nome": "querySelector",
       "url": "",
       "riga": 0,
+      "campioni": 596
+    },
+    {
+      "nome": "getPropertyValue",
+      "url": "",
+      "riga": 0,
+      "campioni": 126
+    },
+    {
+      "nome": "scrollIntoView",
+      "url": "",
+      "riga": 0,
+      "campioni": 120
+    },
+    {
+      "nome": "getBoundingClientRect",
+      "url": "",
+      "riga": 0,
+      "campioni": 106
+    },
+    {
+      "nome": "",
+      "url": "",
+      "riga": 1,
       "campioni": 20
-    },
-    {
-      "nome": "",
-      "url": "http://127.0.0.1:3185/js/cellselect.js",
-      "riga": 161,
-      "campioni": 19
-    },
-    {
-      "nome": "",
-      "url": "http://127.0.0.1:3185/js/grid.js",
-      "riga": 722,
-      "campioni": 17
-    },
-    {
-      "nome": "applica",
-      "url": "http://127.0.0.1:3185/js/cellselect.js",
-      "riga": 139,
-      "campioni": 17
     },
     {
       "nome": "cellFromTd",
       "url": "http://127.0.0.1:3185/js/cellselect.js",
-      "riga": 96,
-      "campioni": 17
-    },
-    {
-      "nome": "applica",
-      "url": "http://127.0.0.1:3185/js/cellselect.js",
-      "riga": 139,
-      "campioni": 16
-    },
-    {
-      "nome": "remove",
-      "url": "",
-      "riga": 0,
-      "campioni": 15
+      "riga": 97,
+      "campioni": 13
     },
     {
       "nome": "",
       "url": "http://127.0.0.1:3185/js/cellselect.js",
-      "riga": 161,
-      "campioni": 15
+      "riga": 163,
+      "campioni": 11
+    },
+    {
+      "nome": "",
+      "url": "http://127.0.0.1:3185/js/cellselect.js",
+      "riga": 163,
+      "campioni": 9
     },
     {
       "nome": "toggle",
       "url": "",
       "riga": 0,
-      "campioni": 11
+      "campioni": 8
+    },
+    {
+      "nome": "",
+      "url": "http://127.0.0.1:3185/js/grid.js",
+      "riga": 810,
+      "campioni": 8
+    },
+    {
+      "nome": "querySelectorAll",
+      "url": "",
+      "riga": 0,
+      "campioni": 6
+    },
+    {
+      "nome": "iw",
+      "url": "http://127.0.0.1:3185/arc/ui.js",
+      "riga": 63,
+      "campioni": 6
+    },
+    {
+      "nome": "",
+      "url": "http://127.0.0.1:3185/js/cellselect.js",
+      "riga": 163,
+      "campioni": 6
+    },
+    {
+      "nome": "cellFromTd",
+      "url": "http://127.0.0.1:3185/js/cellselect.js",
+      "riga": 97,
+      "campioni": 6
+    },
+    {
+      "nome": "add",
+      "url": "",
+      "riga": 0,
+      "campioni": 5
+    },
+    {
+      "nome": "MutationObserver.observe.childList",
+      "url": "http://127.0.0.1:3185/arc/ui.js",
+      "riga": 63,
+      "campioni": 5
+    },
+    {
+      "nome": "applica",
+      "url": "http://127.0.0.1:3185/js/cellselect.js",
+      "riga": 140,
+      "campioni": 4
+    },
+    {
+      "nome": "cellFromTd",
+      "url": "http://127.0.0.1:3185/js/cellselect.js",
+      "riga": 97,
+      "campioni": 4
+    },
+    {
+      "nome": "applica",
+      "url": "http://127.0.0.1:3185/js/cellselect.js",
+      "riga": 140,
+      "campioni": 4
+    },
+    {
+      "nome": "",
+      "url": "http://127.0.0.1:3185/js/cellselect.js",
+      "riga": 163,
+      "campioni": 4
+    },
+    {
+      "nome": "addEventListener",
+      "url": "",
+      "riga": 0,
+      "campioni": 3
+    },
+    {
+      "nome": "MutationObserver.observe.childList",
+      "url": "http://127.0.0.1:3185/arc/ui.js",
+      "riga": 59,
+      "campioni": 3
+    },
+    {
+      "nome": "cellFromTd",
+      "url": "http://127.0.0.1:3185/js/cellselect.js",
+      "riga": 97,
+      "campioni": 3
     }
   ]
 }

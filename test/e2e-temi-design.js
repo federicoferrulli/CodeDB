@@ -164,7 +164,12 @@ const dir = process.env.TEMI_REPORT_DIR || `test-reports/temi-2026-10-12/${mutan
     await page.setViewportSize({ width: 390, height: 844 });
     await page.locator('#mobile-nav-conns').click();
     await page.locator('#conn-settings-btn').click();
-    await page.getByRole('menuitem', { name: /^Tema/ }).click();
+    await page.getByRole('menuitem', { name: 'Impostazioni', exact: true }).waitFor({ state: 'visible' });
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => {
+      document.getElementById('conn-settings-btn')?.focus({ preventScroll: true });
+      document.getElementById('btn-theme')?.click();
+    });
     await page.waitForSelector('#modal-theme[data-arc-dialog="open"]');
     assert.equal(await page.locator('.arc-navigation-sheet').count(), 1, 'Tema conserva il navigatore aperto, come richiesto da UX001');
     await choose('personale');

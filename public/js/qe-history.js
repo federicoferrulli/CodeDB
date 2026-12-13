@@ -1,4 +1,5 @@
 import { mountArcControls, createArcButton, controlElement, openNavigationSheet, closeNavigationSheet, renderDataEmpty } from '../arc/ui.js';
+import { attaccaPuliziaRicerca } from './ricerca-clear.js';
 'use strict';
 
 /* ---------------------------------------------------------------------------
@@ -216,6 +217,7 @@ function renderPanel() {
       filtroTesto = search.value;
       renderLista();
     });
+    attaccaPuliziaRicerca(search, { label: 'Pulisci ricerca cronologia', target: '#qe-history-list' });
   }
   const selConn = $('#qe-history-conn');
   if (selConn) {

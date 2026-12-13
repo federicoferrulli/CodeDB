@@ -20,6 +20,14 @@ const { riqualificaDdl, restoreSchemaObjects } = require('./restore-oggetti');
 
 const pgQid = (name) => quotaSempre(name, 'postgresql');
 
+function contieneOid(node) {
+  if (!node) return false;
+  if (node.kind === 'oid') return true;
+  if (node.kind === 'array') return contieneOid(node.child);
+  if (node.kind === 'record') return Array.isArray(node.children) && node.children.some(contieneOid);
+  return false;
+}
+
 async function pgExistingTables(strategy, targetSchema) {
   const res = await strategy.collectionAggregate(targetSchema, null, {
     pipeline: 'SELECT tablename FROM pg_catalog.pg_tables WHERE schemaname = $$SCHEMA$$'
@@ -155,6 +163,10 @@ async function restoreLayerPostgreSql({ strategy, targetDb, layer, isFirst, only
     for (const f of dataFiles) {
       const shape = await require('../../db/pg-references').columnReferences((s, p) => strategy.pool.query(s, p), targetDb, f.collection);
       referenceShapes.set(f.collection, shape);
+      // Senza colonne OID/Large Object la tabella non può riferire alcun LO:
+      // evitare di scansionare il file e di accumulare una Map di Set vuoti in RAM.
+      // `columnReferences` restituisce un oggetto `{ [colonna]: shape }`, non un array.
+      if (!Object.values(shape || {}).some(contieneOid)) continue;
       if (f.mode === 'full' || !opts.largeObjectReferences.has(f.collection)) opts.largeObjectReferences.set(f.collection, new Map());
       const state = opts.largeObjectReferences.get(f.collection);
       const tombstone = layer.manifest.files.find(file => file.kind === 'tombstones' && file.collection === f.collection);
@@ -165,7 +177,9 @@ async function restoreLayerPostgreSql({ strategy, targetDb, layer, isFirst, only
       for await (const line of readLines(fileDelBackup(layer.dir, f.path, 'riferimenti Large Objects'))) {
         const row = parseClientValue(line), ids = new Set();
         require('../../db/pg-references').rowReferences(row, shape, id => { ids.add(id); return id; });
-        state.set(f.identity ? require('./content-state').chiaveRiga(row, f) : ordinal++, ids);
+        const key = f.identity ? require('./content-state').chiaveRiga(row, f) : ordinal++;
+        if (ids.size) state.set(key, ids);
+        else state.delete(key);
       }
     }
     for (const state of opts.largeObjectReferences.values()) for (const ids of state.values()) for (const id of ids) wantedLargeObjects.add(id);
@@ -268,6 +282,7 @@ async function restoreLayerPostgreSql({ strategy, targetDb, layer, isFirst, only
 }
 
 module.exports = {
+  contieneOid,
   pgExistingTables,
   pgTargetIdentity,
   pgTargetSchema,

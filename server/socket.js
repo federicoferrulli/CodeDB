@@ -15,6 +15,7 @@ function createModule({ identita, trasporto, budget, config, connessioni, lock, 
   const contesti = new Set();
   const recuperabili = new Map();
   const pendenti = new Set();
+  const sessioniStaccate = new Set();
   let inChiusura = false;
   function track(promise) {
     const p = Promise.resolve(promise);
@@ -41,8 +42,17 @@ function createModule({ identita, trasporto, budget, config, connessioni, lock, 
   function beginShutdown() {
     inChiusura = true;
     for (const ctx of contesti) for (const sess of ctx.sessions.values()) {
+      // Marca lo shutdown PRIMA di svegliare eventuali attese di riconnessione:
+      // senza questo flag `assertOpen()` in `reconnectSession()` vede `sess.closed`
+      // ancora falso e riprende il ciclo fino a 14 tentativi, bloccando `drain()`.
+      sess.shuttingDown = true;
       if (ctx.timerRipresa) track(interrompiQuery(sess));
       else if (sess.scripts) for (const run of sess.scripts.values()) run.abort();
+      if (sess.mongosh) track(sess.mongosh.close());
+      sess.cancelReconnectWait?.();
+    }
+    for (const sess of sessioniStaccate) {
+      sess.shuttingDown = true;
       if (sess.mongosh) track(sess.mongosh.close());
       sess.cancelReconnectWait?.();
     }
@@ -171,7 +181,7 @@ function createModule({ identita, trasporto, budget, config, connessioni, lock, 
 
     const { socket, ip, sessions } = ctx;
 
-    const REVALIDA_PRINCIPAL_MS = Math.max(parseInt(config.env.CODEDB_REVALIDATE_PRINCIPAL_MS, 10) || 30000, 100);
+    const revalidaPrincipalMs = () => Math.max(parseInt((config.liveEnv || config.env).CODEDB_REVALIDATE_PRINCIPAL_MS, 10) || 30000, 100);
     let ultimaRivalida = now();
     let verifica;
     let revocata = false;
@@ -179,7 +189,7 @@ function createModule({ identita, trasporto, budget, config, connessioni, lock, 
       if (!config.rbacOn()) return Promise.resolve(true);
       if (revocata) return Promise.resolve(false);
       if (verifica) return verifica;
-      if (!forza && now() - ultimaRivalida < REVALIDA_PRINCIPAL_MS) return Promise.resolve(true);
+      if (!forza && now() - ultimaRivalida < revalidaPrincipalMs()) return Promise.resolve(true);
       verifica = (async () => {
         const fresco = await identita.resolvePrincipalFromToken((socket.handshake.auth || {}).token);
         if (socketClosed && ctx.socket !== socket) return false;
@@ -209,6 +219,7 @@ function createModule({ identita, trasporto, budget, config, connessioni, lock, 
     }
 
     async function finalizzaSessione(sess) {
+      sessioniStaccate.delete(sess);
       try {
         sess.closeScriptUploads?.();
         await interrompiQuery(sess);
@@ -235,6 +246,11 @@ function createModule({ identita, trasporto, budget, config, connessioni, lock, 
       // chiudere il tab stacca la UI ma non spegne il driver sotto un lavoro vivo.
       if (sess.operationLeases > 0) {
         sess.detachedForOperation = true;
+        sessioniStaccate.add(sess);
+        if (inChiusura) {
+          sess.shuttingDown = true;
+          sess.cancelReconnectWait?.();
+        }
         return;
       }
       sess.closed = true;
@@ -478,7 +494,7 @@ function createModule({ identita, trasporto, budget, config, connessioni, lock, 
       closeSession,
       closeAllSessions,
       withConnectLock,
-      get socketClosed() { return socketClosed; },
+      get socketClosed() { return socketClosed || inChiusura; },
       safeOn,
       delegate,
       amministrativo,
@@ -488,8 +504,12 @@ function createModule({ identita, trasporto, budget, config, connessioni, lock, 
     for (const registra of registratori) registra(ctx, lifecycle);
     socket.on('disconnect', motivo => {
       if (!inChiusura && !revocata && ctx.chiave && sessions.size && (ctx.sostituito || CADUTA_TRASPORTO.has(motivo))) {
-        ctx.scadenza = now() + ATTESA_RIPRESA_MS;
-        ctx.timerRipresa = setTimeout(() => terminaContesto(ctx), ATTESA_RIPRESA_MS);
+        const attesaMs = Math.max(parseInt((config.liveEnv || config.env).CODEDB_RECOVERY_WAIT_MS, 10) || ATTESA_RIPRESA_MS, 1000);
+        // Libera gli snapshot dello schema durante la sospensione: verranno
+        // rigenerati su richiesta se il client si riconnette.
+        for (const sess of sessions.values()) invalidaSnapshot(sess);
+        ctx.scadenza = now() + attesaMs;
+        ctx.timerRipresa = setTimeout(() => terminaContesto(ctx), attesaMs);
         ctx.timerRipresa.unref();
       } else {
         terminaContesto(ctx);

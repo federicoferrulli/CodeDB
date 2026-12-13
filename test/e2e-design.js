@@ -63,7 +63,8 @@ const report = { checks: [], surfaces: [], errors: [], requests: [] };
       await page.evaluate(t => { document.documentElement.dataset.theme = t; }, theme);
       await snapshot(`inizio-${theme}`);
     }
-    await page.locator('#conn-add-btn').click();
+    await page.locator('#conn-menu-btn').click();
+    await page.getByRole('menuitem', { name: 'Aggiungi connessione', exact: true }).click();
     await snapshot('connessione');
     await page.keyboard.press('Escape');
     await page.evaluate(async () => {

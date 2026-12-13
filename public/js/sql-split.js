@@ -91,8 +91,11 @@ export function* intervalliSql(code, { dbms = '', backslashEscape = false, delim
       continue;
     }
 
-    if (c === '"' || c === '`' || c === '[') {
-      const close = c === '[' ? ']' : c;
+    // Identificatori quotati (`"..."`, `` `...` ``) e stringhe MySQL `"..."`.
+    // `[...]` non è un delimitatore di identificatore su PostgreSQL/MySQL
+    // (su PostgreSQL è sintassi array/subscript, es. `ARRAY[']']`).
+    if (c === '"' || c === '`') {
+      const close = c;
       avanza(i + 1);
       while (i < s.length) {
         if (c === '"' && backslashEscape && s[i] === '\\') { avanza(i + 2); continue; }

@@ -282,12 +282,34 @@ function createModule({ config, dependencies, errori }) {
 
     // --- Applicazione --------------------------------------------------------
     'app:info': NON_TRACCIATO('informazioni statiche sulla versione'),
+    'app:settings:get': NON_TRACCIATO('lettura delle impostazioni dell’applicazione'),
+    'app:settings:update': {
+      op: 'Modifica impostazioni dell’applicazione',
+      dettagli: (_payload, res) => ({
+        chiavi: (res && res.changedKeys) || [],
+        riavvioRichiesto: !!(res && res.restartRequiredKeys && res.restartRequiredKeys.length),
+      }),
+    },
+    'app:settings:exportEnv': { op: 'Esportazione configurazione .env' },
     'artifact:validate': NON_TRACCIATO('validazione di input locale non fidato, senza effetti'),
     // Il ticket è una credenziale breve: l'emissione va nello storico, ma il
     // ticket stesso MAI — nei dettagli solo che cosa autorizza, non il segreto.
     'artefatti:ticket': {
       op: 'Emissione ticket per il trasferimento di un artefatto',
       bersaglio: (payload) => payload && String(payload.risorsa || ''),
+    },
+    'transfers:list': NON_TRACCIATO('lettura dell’elenco dei trasferimenti attivi'),
+    'transfers:pause': NON_TRACCIATO('pausa di un trasferimento'),
+    'transfers:resume': NON_TRACCIATO('ripresa di un trasferimento'),
+    'transfers:pause-all': NON_TRACCIATO('pausa di tutti i trasferimenti'),
+    'transfers:resume-all': NON_TRACCIATO('ripresa di tutti i trasferimenti'),
+    'transfers:cancel': NON_TRACCIATO('annullamento di un trasferimento'),
+    'transfers:retry': NON_TRACCIATO('riprova di un trasferimento'),
+    'transfers:remove': NON_TRACCIATO('rimozione di un trasferimento dalla lista'),
+    'transfers:clear-completed': NON_TRACCIATO('pulizia dei trasferimenti completati'),
+    'transfers:download-ticket': {
+      op: 'Emissione ticket di scaricamento export',
+      bersaglio: (payload) => payload && String(payload.id || ''),
     },
     'app:updates:check': NON_TRACCIATO('interrogazione del canale aggiornamenti'),
     'app:license': NON_TRACCIATO('testo della licenza'),

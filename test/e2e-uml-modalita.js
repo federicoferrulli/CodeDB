@@ -219,7 +219,7 @@ const { startTestServer } = require('./e2e-harness');
       renderDbTree([{ name: 'vendite', collections: [] }]);
     });
     await page.click('#db-tree .db > .node-label', { button: 'right' });
-    await page.click('#context-menu li:has-text("Diagramma UML")');
+    await page.locator('#context-menu').getByRole('menuitem', { name: /Diagramma UML/ }).click();
     await ready('database');
     assert.equal(await page.evaluate(() => window.__state.coll), null);
     assert.equal(await page.locator('#uml-ambito').count(), 0);

@@ -52,9 +52,9 @@ const PASSI = [
       + 'restano sul server, cifrate nel vault.',
   },
   {
-    sel: '#conn-add-btn',
-    titolo: 'Aggiungi una connessione',
-    testo: 'MongoDB, MySQL o PostgreSQL — parametri separati oppure URI completa, con tunnel SSH opzionale.',
+    sel: '#conn-menu-btn',
+    titolo: 'Gestisci le connessioni',
+    testo: 'Da qui puoi aggiungere una nuova connessione (MongoDB, MySQL o PostgreSQL, anche con tunnel SSH), oppure esportare e importare quelle salvate.',
   },
   {
     sel: '#tab-bar',

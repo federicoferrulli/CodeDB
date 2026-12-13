@@ -79,6 +79,8 @@ lucide-react/dist/esm/icons/circle-check.mjs:
 lucide-react/dist/esm/icons/circle-x.mjs:
 lucide-react/dist/esm/icons/copy.mjs:
 lucide-react/dist/esm/icons/database.mjs:
+lucide-react/dist/esm/icons/download.mjs:
+lucide-react/dist/esm/icons/ellipsis.mjs:
 lucide-react/dist/esm/icons/folder.mjs:
 lucide-react/dist/esm/icons/info.mjs:
 lucide-react/dist/esm/icons/pipette.mjs:
@@ -88,6 +90,7 @@ lucide-react/dist/esm/icons/settings.mjs:
 lucide-react/dist/esm/icons/table-2.mjs:
 lucide-react/dist/esm/icons/terminal.mjs:
 lucide-react/dist/esm/icons/triangle-alert.mjs:
+lucide-react/dist/esm/icons/upload.mjs:
 lucide-react/dist/esm/icons/x.mjs:
 lucide-react/dist/esm/lucide-react.mjs:
   /**

@@ -16,6 +16,9 @@ mcp-audit.log.*
 # Preferenze dell'installazione MCP: restano locali come connessioni e audit.
 mcp-settings.json
 mcp-settings.json.*
+# Preferenze generali dell'applicazione: restano locali come connessioni e audit.
+app-settings.json
+app-settings.json.*
 # Audit log delle operazioni critiche/di scrittura eseguite via Web UI.
 ui-audit.log
 ui-audit.log.1

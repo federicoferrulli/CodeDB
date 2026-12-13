@@ -32,9 +32,9 @@ function assert(cond, label) {
   }
 }
 
-/** Esegue uno script tramite il Query Engine e ne restituisce la risposta. */
+/** Esegue uno script tramite l'interprete sandboxed MongoDB e ne restituisce la risposta. */
 function script(code, extra = {}) {
-  return emit('query:execute', { db: DB, code, ...extra });
+  return emit('query:execute', { db: DB, engine: 'mongodb', code, ...extra });
 }
 
 /** Righe di `print` restituite dallo script. */
@@ -62,7 +62,10 @@ async function runTests() {
     console.log('--- Test E2E interprete script MongoDB ---');
 
     console.log('1. Connessione');
-    const conn = await emit('mongo:connect', { host: 'localhost', port: MONGO_PORT });
+    const connCfg = process.env.CODEDB_E2E_MONGO_URI
+      ? { uri: process.env.CODEDB_E2E_MONGO_URI }
+      : { host: 'localhost', port: MONGO_PORT, directConnection: true };
+    const conn = await emit('mongo:connect', connCfg);
     assert(conn.ok, 'Connessione a MongoDB riuscita');
     if (!conn.ok) return socket.close();
 

@@ -226,7 +226,7 @@ export function parseEdited(text) {
 export { idOf } from './righe.js';
 
 export function esc(s) {
-  return String(s).replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]));
+  return String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 }
 
 export function cut(s, n) {
@@ -391,6 +391,20 @@ export function showQueryError(msg) {
 }
 
 let contextMenuOpener;
+function eseguiVoceMenu(item) {
+  if (item.disabled) return;
+  hideContextMenu(true);
+  // Un'eccezione qui risaliva al listener e moriva in console: la voce di
+  // menu non faceva NULLA e non c'era alcun indizio del perché (è così che
+  // si è manifestato `prompt()` mancante in Electron). Ora si vede.
+  try {
+    const r = item.action();
+    if (r && typeof r.catch === 'function') r.catch((err) => notifica(err.message || String(err), { tipo: 'errore', titolo: "Operazione non riuscita" }));
+  } catch (err) {
+    notifica(err.message || String(err), { tipo: 'errore', titolo: "Operazione non riuscita" });
+  }
+}
+
 export function showContextMenu(x, y, items) {
   const menu = $('#context-menu');
   menu.setAttribute('popover', 'manual');
@@ -403,6 +417,43 @@ export function showContextMenu(x, y, items) {
     if (item === '---') {
       li.className = 'separator';
       li.setAttribute('role', 'separator');
+    } else if (item?.tipo === 'azioni-rapide') {
+      if (!Array.isArray(item.azioni) || !item.azioni.length) continue;
+      li.className = 'menu-azioni-rapide';
+      li.setAttribute('role', 'none');
+      li.style.setProperty('--azioni-rapide-colonne', String(item.azioni.length));
+      for (const azione of item.azioni) {
+        const cella = document.createElement('span');
+        cella.className = 'menu-azione-cella';
+        cella.setAttribute('role', 'none');
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'menu-azione-rapida';
+        btn.setAttribute('role', 'menuitem');
+        btn.tabIndex = -1;
+        const titoloCompleto = azione.titolo || azione.label;
+        btn.title = titoloCompleto;
+        btn.setAttribute('aria-label', titoloCompleto);
+        if (azione.icona) {
+          const ico = document.createElement('i');
+          ico.dataset.lucide = azione.icona;
+          ico.className = 'menu-azione-icona';
+          ico.setAttribute('aria-hidden', 'true');
+          btn.appendChild(ico);
+        }
+        if (azione.label) {
+          const label = document.createElement('span');
+          label.className = 'menu-azione-etichetta';
+          label.setAttribute('aria-hidden', 'true');
+          label.textContent = azione.label;
+          btn.appendChild(label);
+        }
+        if (azione.disabled) btn.setAttribute('aria-disabled', 'true');
+        if (azione.danger) btn.classList.add('danger');
+        btn.addEventListener('click', () => eseguiVoceMenu(azione));
+        cella.appendChild(btn);
+        li.appendChild(cella);
+      }
     } else {
       li.setAttribute('role', 'menuitem');
       li.tabIndex = -1;
@@ -426,19 +477,7 @@ export function showContextMenu(x, y, items) {
       li.appendChild(label);
       if (item.disabled) li.setAttribute('aria-disabled', 'true');
       if (item.danger) li.classList.add('danger');
-      li.addEventListener('click', () => {
-        if (item.disabled) return;
-        hideContextMenu(true);
-        // Un'eccezione qui risaliva al listener e moriva in console: la voce di
-        // menu non faceva NULLA e non c'era alcun indizio del perché (è così che
-        // si è manifestato `prompt()` mancante in Electron). Ora si vede.
-        try {
-          const r = item.action();
-          if (r && typeof r.catch === 'function') r.catch((err) => notifica(err.message || String(err), { tipo: 'errore', titolo: "Operazione non riuscita" }));
-        } catch (err) {
-          notifica(err.message || String(err), { tipo: 'errore', titolo: "Operazione non riuscita" });
-        }
-      });
+      li.addEventListener('click', () => eseguiVoceMenu(item));
     }
     menu.appendChild(li);
   }
@@ -453,11 +492,31 @@ export function showContextMenu(x, y, items) {
   menu.style.top = Math.max(area.top + 4, Math.min(y, area.bottom - rect.height - 4)) + 'px';
   menu.querySelector('[role="menuitem"]')?.focus({ preventScroll: true });
   menu.onkeydown = e => {
-    const entries = [...menu.querySelectorAll('[role="menuitem"]')];
-    const index = entries.indexOf(document.activeElement);
-    const next = e.key === 'Home' ? entries[0] : e.key === 'End' ? entries.at(-1)
-      : e.key === 'ArrowDown' ? entries[(index + 1) % entries.length]
-      : e.key === 'ArrowUp' ? entries[(index + entries.length - 1) % entries.length] : null;
+    const rows = [...menu.children]
+      .map(el => el.matches('[role="menuitem"]') ? [el] : [...el.querySelectorAll('[role="menuitem"]')])
+      .filter(r => r.length > 0);
+    if (!rows.length) return;
+    const entries = rows.flat();
+    let rowIdx = -1;
+    let colIdx = -1;
+    for (let r = 0; r < rows.length; r++) {
+      const c = rows[r].indexOf(document.activeElement);
+      if (c >= 0) { rowIdx = r; colIdx = c; break; }
+    }
+    let next = null;
+    if (e.key === 'Home') next = entries[0];
+    else if (e.key === 'End') next = entries.at(-1);
+    else if (e.key === 'ArrowDown') {
+      const targetRow = rows[(rowIdx + 1) % rows.length];
+      next = targetRow[0];
+    } else if (e.key === 'ArrowUp') {
+      const targetRow = rows[(rowIdx <= 0 ? rows.length - 1 : rowIdx - 1)];
+      next = targetRow[0];
+    } else if (e.key === 'ArrowRight' && rowIdx >= 0 && rows[rowIdx].length > 1) {
+      next = rows[rowIdx][(colIdx + 1) % rows[rowIdx].length];
+    } else if (e.key === 'ArrowLeft' && rowIdx >= 0 && rows[rowIdx].length > 1) {
+      next = rows[rowIdx][(colIdx + rows[rowIdx].length - 1) % rows[rowIdx].length];
+    }
     if (next) { e.preventDefault(); e.stopPropagation(); next.focus(); }
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); document.activeElement?.click(); }
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); hideContextMenu(true); }

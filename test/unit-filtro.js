@@ -139,13 +139,15 @@ module.exports = (() => {
 
   prova('la ricerca testuale neutralizza i metacaratteri di LIKE', () => {
     // Chi cerca "50%" cerca la stringa "50%", non "tutto ciò che inizia per 50".
-    const f = filtro([{ campo: 'a', operatore: 'contiene', valore: '50%_x' }]);
+    const f = filtro([{ campo: 'a', operatore: 'contiene', valore: '50%_x=1' }]);
     const my = rendiSql(f, MYSQL);
-    // Nessuna clausola ESCAPE: la barra rovesciata è già il carattere di escape
-    // predefinito su entrambi i motori, e su MySQL scriverla darebbe una
-    // stringa non terminata.
-    assert.strictEqual(my.sql, '`a` LIKE ?');
-    assert.deepStrictEqual(my.params, ['%50\\%\\_x%']);
+    // Escape esplicito '=' (come db/ricercaGlobale.js): indipendente da
+    // NO_BACKSLASH_ESCAPES su MySQL e dalle regole sui backslash di PostgreSQL.
+    assert.strictEqual(my.sql, "`a` LIKE ? ESCAPE '='");
+    assert.deepStrictEqual(my.params, ['%50=%=_x==1%']);
+    const pg = rendiSql(f, PG);
+    assert.strictEqual(pg.sql, '"a" ILIKE $1 ESCAPE \'=\'');
+    assert.deepStrictEqual(pg.params, ['%50=%=_x==1%']);
   });
 
   prova('iniziaCon e finisceCon mettono il jolly da una parte sola', () => {
@@ -270,10 +272,10 @@ module.exports = (() => {
     // trovare nulla, il che renderebbe inutilizzabile la ricerca rapida su una
     // colonna qualunque. Su MySQL la conversione è implicita e un CAST
     // esplicito sposterebbe la collation del confronto.
-    assert.strictEqual(my.whereSql, ' WHERE `nome` LIKE ?');
-    assert.strictEqual(pg.whereSql, ' WHERE "nome"::text LIKE $1');
-    assert.deepStrictEqual(my.whereParams, ["%a' OR 1=1%"]);
-    assert.deepStrictEqual(pg.whereParams, ["%a' OR 1=1%"]);
+    assert.strictEqual(my.whereSql, " WHERE `nome` LIKE ? ESCAPE '='");
+    assert.strictEqual(pg.whereSql, ' WHERE "nome"::text ILIKE $1 ESCAPE \'=\'');
+    assert.deepStrictEqual(my.whereParams, ["%a' OR 1==1%"]);
+    assert.deepStrictEqual(pg.whereParams, ["%a' OR 1==1%"]);
   });
 
   prova('il filtro TESTUALE continua a funzionare come prima', () => {

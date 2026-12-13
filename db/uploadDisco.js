@@ -320,9 +320,19 @@ function createArchivioUpload({
         });
         stato.scritti = decisione.scritti;
         // Il produttore locale scrive in sequenza: basta l'ultimo blocco per
-        // ritentare una scrittura, senza accumulare un indice grande quanto l'export.
+        // ritentare una scrittura. Anche per upload da client si limita la finestra
+        // delle impronte conservate in stato.json per impedire la crescita illimitata
+        // del file di stato con migliaia di blocchi piccoli.
         if (stato.esportazione) stato.impronte = {};
         stato.impronte[String(offset)] = { impronta: decisione.impronta, lunghezza: contenuto.length };
+        const MAX_IMPRONTE = 64;
+        const chiaviImpronte = Object.keys(stato.impronte);
+        if (chiaviImpronte.length > MAX_IMPRONTE) {
+          chiaviImpronte.sort((a, b) => Number(a) - Number(b));
+          for (let i = 0; i < chiaviImpronte.length - MAX_IMPRONTE; i++) {
+            delete stato.impronte[chiaviImpronte[i]];
+          }
+        }
         await persiste(ownerId, stato);
         return { uploadId: stato.uploadId, scritti: stato.scritti, impronta: decisione.impronta, ripetuto: false };
       });
@@ -436,6 +446,14 @@ function createArchivioUpload({
     },
 
     chiudi() { return { ok: true }; },
+    aggiornaLimiti(next = {}) {
+      if (next.ttlMs != null) ttlMs = Number(next.ttlMs) || 24 * 60 * 60 * 1000;
+      if (next.maxBytes != null) maxBytes = Number(next.maxBytes) || 10 * 1024 * 1024 * 1024;
+      if (next.maxChunkBytes != null) maxChunkBytes = Number(next.maxChunkBytes) || 4 * 1024 * 1024;
+      if (next.maxPerOwner != null) maxPerOwner = Number(next.maxPerOwner) || 2;
+      if (next.quotaTenantBytes != null) quotaTenantBytes = Number(next.quotaTenantBytes) || Infinity;
+      if (next.conservaFinaliMs != null) conservaFinaliMs = Number(next.conservaFinaliMs) || Infinity;
+    },
   };
 }
 

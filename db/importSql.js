@@ -16,29 +16,99 @@ function identificatore(text, mysql) {
   return mysql ? s : s.toLowerCase();
 }
 
-// Taglia soltanto fuori da stringhe e parentesi: virgole nei valori e nei tipi
+// Taglia soltanto fuori da stringhe, commenti e parentesi: virgole nei valori e nei tipi
 // DECIMAL, CHECK ed ENUM non separano colonne o tuple.
 function pezzi(text, mysql, separator = ',') {
   const out = [];
-  let start = 0, depth = 0, quote = null;
+  let start = 0, depth = 0, quote = null, block = 0;
   for (let i = 0; i < text.length; i++) {
-    const c = text[i];
+    const c = text[i], next = text[i + 1];
+    if (block) {
+      if (!mysql && c === '/' && next === '*') { block++; i++; }
+      else if (c === '*' && next === '/') { block--; i++; }
+      continue;
+    }
     if (quote) {
-      if (c === '\\' && (mysql || quote.escape)) { i++; continue; }
-      if (c === quote.char) {
-        if (text[i + 1] === c) i++;
+      if (quote.tag) {
+        if (text.startsWith(quote.tag, i)) { i += quote.tag.length - 1; quote = null; }
+      } else if (c === '\\' && quote.char === "'" && (mysql || quote.escape)) { i++; continue; }
+      else if (c === quote.char) {
+        if (next === c) i++;
         else quote = null;
       }
-    } else if (c === "'" || c === '"' || c === '`') {
+      continue;
+    }
+    if ((c === '-' && next === '-' && (!mysql || !text[i + 2] || /\s/.test(text[i + 2]))) || (mysql && c === '#')) {
+      const nl = text.indexOf('\n', i + 1);
+      if (nl < 0) break;
+      i = nl;
+      continue;
+    }
+    if (c === '/' && next === '*') { block = 1; i++; continue; }
+    if (c === "'" || c === '"' || c === '`') {
       quote = { char: c, escape: c === "'" && /(?:^|\W)E$/i.test(text.slice(Math.max(0, i - 2), i)) };
+    } else if (c === '$' && !mysql) {
+      const tag = /^\$(?:[a-z_][a-z0-9_]*)?\$/i.exec(text.slice(i));
+      if (tag) { quote = { tag: tag[0] }; i += tag[0].length - 1; continue; }
     } else if (c === '(' || c === '[') depth++;
     else if (c === ')' || c === ']') depth--;
     else if (c === separator && depth === 0) { out.push(text.slice(start, i).trim()); start = i + 1; }
     if (depth < 0) throw new Error('Parentesi SQL non bilanciate.');
   }
-  if (quote || depth) throw new Error('Valore SQL incompleto.');
+  if (quote || block || depth) throw new Error('Valore SQL incompleto.');
   out.push(text.slice(start).trim());
   return out;
+}
+
+// Individua l'intervallo { start, end } del primo gruppo di parentesi bilanciate
+// a partire da `from`, ignorando parentesi dentro stringhe, identificatori quotati,
+// blocchi dollar-quoted PostgreSQL e commenti SQL.
+function gruppoParentesi(text, { mysql = false, backslash = mysql, from = 0 } = {}) {
+  let start = -1, depth = 0, quote = null, block = 0;
+  for (let i = from; i < text.length; i++) {
+    const c = text[i], next = text[i + 1];
+    if (block) {
+      if (!mysql && c === '/' && next === '*') { block++; i++; }
+      else if (c === '*' && next === '/') { block--; i++; }
+      continue;
+    }
+    if (quote) {
+      if (quote.tag) {
+        if (text.startsWith(quote.tag, i)) { i += quote.tag.length - 1; quote = null; }
+      } else if (c === '\\' && quote.char === "'" && quote.escape) {
+        i++;
+      } else if (c === quote.char) {
+        if (next === c) i++;
+        else quote = null;
+      }
+      continue;
+    }
+    if ((c === '-' && next === '-' && (!mysql || !text[i + 2] || /\s/.test(text[i + 2]))) || (mysql && c === '#')) {
+      const nl = text.indexOf('\n', i + 1);
+      if (nl < 0) break;
+      i = nl;
+      continue;
+    }
+    if (c === '/' && next === '*') { block = 1; i++; continue; }
+    if (c === "'" || c === '"' || c === '`') {
+      quote = { char: c, escape: c === "'" && (backslash || /(?:^|\W)E$/i.test(text.slice(Math.max(0, i - 2), i))) };
+      continue;
+    }
+    if (c === '$' && !mysql) {
+      const tag = /^\$(?:[a-z_][a-z0-9_]*)?\$/i.exec(text.slice(i));
+      if (tag) { quote = { tag: tag[0] }; i += tag[0].length - 1; continue; }
+    }
+    if (c === '(') {
+      if (depth === 0) start = i;
+      depth++;
+    } else if (c === ')') {
+      if (depth === 0) throw new Error('Parentesi SQL non bilanciate.');
+      depth--;
+      if (depth === 0) return { start, end: i };
+    }
+  }
+  if (quote || block || depth > 0) throw new Error('Valore SQL incompleto.');
+  return null;
 }
 
 function stringa(raw, mysql, copy = false, backslash = mysql) {
@@ -150,13 +220,18 @@ function creaLettoreSql({ dbType }) {
     return names;
   }
   function struttura(t) {
-    const start = t.ddl.indexOf('('), end = t.ddl.lastIndexOf(')');
-    if (start < 0 || end < start) throw new Error(`Struttura di "${t.name}" incompleta.`);
-    const defs = pezzi(t.ddl.slice(start + 1, end), mysql);
+    const gruppo = gruppoParentesi(t.ddl, { mysql, backslash });
+    if (!gruppo) throw new Error(`Struttura di "${t.name}" incompleta.`);
+    const defs = pezzi(t.ddl.slice(gruppo.start + 1, gruppo.end), mysql);
     const cols = [];
     for (const def of defs) {
-      const pk = match(def, `^(?:CONSTRAINT\\s+${IDENT}\\s+)?PRIMARY\\s+KEY\\s*\\(([^)]+)\\)`);
-      if (pk) { t.identity = { kind: 'primary-key', columns: ids(pk[1]) }; continue; }
+      const pk = match(def, `^(?:CONSTRAINT\\s+${IDENT}\\s+)?PRIMARY\\s+KEY\\s*\\(`);
+      if (pk) {
+        const g = gruppoParentesi(def, { mysql, backslash, from: pk[0].length - 1 });
+        if (!g) throw new Error('Definizione PRIMARY KEY SQL incompleta.');
+        t.identity = { kind: 'primary-key', columns: ids(def.slice(g.start + 1, g.end)) };
+        continue;
+      }
       if (/^(?:CONSTRAINT|UNIQUE|KEY|INDEX|FOREIGN|CHECK|FULLTEXT|SPATIAL)\b/i.test(def)) continue;
       const col = match(def, `^(${IDENT})\\s+`);
       if (!col) throw new Error(`Colonna di "${t.name}" non riconosciuta.`);
@@ -168,16 +243,17 @@ function creaLettoreSql({ dbType }) {
   }
   function modificaColonna(t, name, transform) {
     if (!t?.ddl) throw new Error('ALTER COLUMN richiede la CREATE TABLE nel dump.');
-    const start = t.ddl.indexOf('('), end = t.ddl.lastIndexOf(')');
+    const gruppo = gruppoParentesi(t.ddl, { mysql, backslash });
+    if (!gruppo) throw new Error(`Struttura di "${t.name}" incompleta.`);
     let found = false;
-    const defs = pezzi(t.ddl.slice(start + 1, end), mysql).map(def => {
+    const defs = pezzi(t.ddl.slice(gruppo.start + 1, gruppo.end), mysql).map(def => {
       const col = match(def, `^(${IDENT})\\s+`);
       if (!col || identificatore(col[1], mysql) !== name) return def;
       found = true;
       return transform(def);
     });
     if (!found) throw new Error(`Colonna "${name}" non dichiarata.`);
-    t.ddl = t.ddl.slice(0, start + 1) + defs.join(', ') + t.ddl.slice(end);
+    t.ddl = t.ddl.slice(0, gruppo.start + 1) + defs.join(', ') + t.ddl.slice(gruppo.end);
   }
   function addRows(t, cols, tuples) {
     if (!cols?.length) throw new Error(`INSERT senza colonne e senza CREATE TABLE per "${t.name}".`);
@@ -219,14 +295,22 @@ function creaLettoreSql({ dbType }) {
     }
     if ((m = match(sql, `^INSERT\\s+INTO\\s+(${NOME})\\s*([\\s\\S]*)$`))) {
       const t = table(nome(m[1])); let tail = m[2], cols = columns.get(t.name);
-      if (tail.startsWith('(')) { const end = tail.indexOf(')'); cols = ids(tail.slice(1, end)); tail = tail.slice(end + 1).trim(); }
+      if (tail.startsWith('(')) {
+        const g = gruppoParentesi(tail, { mysql, backslash });
+        if (!g) throw new Error('Elenco colonne SQL non valido.');
+        cols = ids(tail.slice(g.start + 1, g.end));
+        tail = tail.slice(g.end + 1).trim();
+      }
       tail = tail.replace(/^OVERRIDING SYSTEM VALUE\s+/i, '');
       if (/^DEFAULT VALUES$/i.test(tail)) { t.docs.push({}); return; }
       if (!/^VALUES\s*\(/i.test(tail)) throw new Error('Sono supportati INSERT con VALUES; SELECT, IGNORE e conflitti impliciti non conservano tutte le righe.');
       addRows(t, cols, pezzi(tail.replace(/^VALUES\s*/i, ''), backslash)); return;
     }
-    if ((m = match(sql, `^COPY\\s+(${NOME})\\s*\\(([^)]+)\\)\\s+FROM\\s+stdin$`))) {
-      copy = { t: table(nome(m[1])), cols: ids(m[2]) }; return;
+    if ((m = match(sql, `^COPY\\s+(${NOME})\\s*\\(`))) {
+      const g = gruppoParentesi(sql, { mysql: false, backslash, from: m[0].length - 1 });
+      if (g && /^\s+FROM\s+stdin$/i.test(sql.slice(g.end + 1))) {
+        copy = { t: table(nome(m[1])), cols: ids(sql.slice(g.start + 1, g.end)) }; return;
+      }
     }
     if ((m = match(sql, `^DROP\\s+(TABLE|VIEW|PROCEDURE|FUNCTION|TRIGGER|EVENT)\\s+(IF\\s+EXISTS\\s+)?(${NOME})$`))) {
       const kind = m[1].toUpperCase();
@@ -298,7 +382,9 @@ function creaLettoreSql({ dbType }) {
         if (!mysql && target.kind === 'alter-table' && /\bADD\s+(?:CONSTRAINT\s+\S+\s+)?(?:PRIMARY KEY|UNIQUE)\s*\(/i.test(sql)) {
           if (!t.ddl) throw new Error('Il vincolo richiede la CREATE TABLE nel dump.');
           const clause = sql.slice(sql.search(/\bADD\s/i)).replace(/^ADD\s+/i, '');
-          const end = t.ddl.lastIndexOf(')'); t.ddl = t.ddl.slice(0, end) + ', ' + clause + t.ddl.slice(end); struttura(t);
+          const gruppo = gruppoParentesi(t.ddl, { mysql, backslash });
+          if (!gruppo) throw new Error(`Struttura di "${t.name}" incompleta.`);
+          t.ddl = t.ddl.slice(0, gruppo.end) + ', ' + clause + t.ddl.slice(gruppo.end); struttura(t);
         } else t.postDdl.push(sql);
       } else if (target.kind === 'create-view') {
         if (views.has(name) && !/^CREATE\s+OR\s+REPLACE\b/i.test(sql)) throw new Error(`Vista "${name}" dichiarata più volte.`);

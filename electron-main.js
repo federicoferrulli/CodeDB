@@ -4,9 +4,10 @@ const { app, BrowserWindow, Menu, dialog, shell } = require('electron');
 const path = require('path');
 const net = require('net');
 const { creaGestoreAggiornamenti } = require('./electron-aggiornamenti');
-const { nuovoSegretoIstanza, probeServer } = require('./electron-server-auth');
+const { nuovoSegretoIstanza, probeServer, proteggiDesktop } = require('./electron-server-auth');
 const { proteggiChiusura } = require('./electron-chiusura');
 
+const { readBootstrapPort } = require('./server/appSettings');
 const APP_NAME = 'CodeDB';
 const HOST = '127.0.0.1';
 // La porta può cambiare prima dell'avvio: se quella predefinita è occupata da
@@ -17,6 +18,38 @@ let PORT = PORTA_RICHIESTA || 3030;
 const ICON_PATH = path.join(__dirname, 'public', 'codedb.ico');
 
 let mainWindow = null;
+// Riferimento al server incorporato avviato da questo processo Electron,
+// così alla chiusura dell'app viene arrestato in modo ordinato (`srv.stop()`).
+let embeddedServer = null;
+let serverShutdownState = 'idle'; // 'idle' | 'stopping' | 'stopped'
+const SERVER_STOP_TIMEOUT_MS = 5000;
+
+async function arrestaServerIncorporato() {
+  if (!embeddedServer || serverShutdownState !== 'idle') return false;
+  serverShutdownState = 'stopping';
+  const srv = embeddedServer;
+  let timer;
+  let timedOut = false;
+  try {
+    await Promise.race([
+      Promise.resolve(srv.stop()),
+      new Promise((resolve) => {
+        timer = setTimeout(() => {
+          timedOut = true;
+          console.warn(`[Electron] Timeout (${SERVER_STOP_TIMEOUT_MS} ms) durante l'arresto del server incorporato.`);
+          resolve();
+        }, SERVER_STOP_TIMEOUT_MS);
+        timer.unref?.();
+      }),
+    ]);
+  } catch (err) {
+    console.error('[Electron] Errore durante l\'arresto del server incorporato:', err);
+  } finally {
+    clearTimeout(timer);
+    serverShutdownState = 'stopped';
+  }
+  return timedOut;
+}
 // Un orchestratore può fornire lo stesso segreto sia a un server CodeDB già
 // avviato sia a Electron: è il solo caso in cui il riuso fra processi è valido.
 // Senza valore ricevuto, ogni avvio genera un'identità nuova e non riusa server
@@ -47,6 +80,7 @@ const aggiornamenti = creaGestoreAggiornamenti({ getWindow: () => mainWindow });
  * ------------------------------------------------------------------------- */
 globalThis.__codedbDesktop = {
   controllaAggiornamenti: () => { aggiornamenti.controlla(true); },
+  applicaImpostazioniApp: (liveEnv) => { aggiornamenti.impostaEnv(liveEnv); },
   instanceSecret: INSTANCE_SECRET,
 };
 
@@ -96,16 +130,15 @@ if (process.platform === 'win32' && !process.windowsStore) {
 // da sorgente) restano invece accanto al repo, come con `npm start`.
 if (app.isPackaged) {
   const dataDir = app.getPath('userData');
-  process.env.CODEDB_CONNECTIONS_FILE = process.env.CODEDB_CONNECTIONS_FILE
-    || path.join(dataDir, 'connections.ini');
-  process.env.CODEDB_BACKUPS_DIR = process.env.CODEDB_BACKUPS_DIR
-    || path.join(dataDir, 'backups');
-  process.env.CODEDB_MCP_AUDIT_FILE = process.env.CODEDB_MCP_AUDIT_FILE
-    || path.join(dataDir, 'mcp-audit.log');
-  process.env.CODEDB_MCP_SETTINGS_FILE = process.env.CODEDB_MCP_SETTINGS_FILE
-    || path.join(dataDir, 'mcp-settings.json');
-  process.env.CODEDB_UI_AUDIT_FILE = process.env.CODEDB_UI_AUDIT_FILE
-    || path.join(dataDir, 'ui-audit.log');
+  process.env.CODEDB_DATA_DIR = process.env.CODEDB_DATA_DIR || dataDir;
+}
+if (!PORTA_RICHIESTA) {
+  const dataDir = process.env.CODEDB_DATA_DIR
+    ? path.resolve(process.env.CODEDB_DATA_DIR)
+    : (app.isPackaged ? app.getPath('userData') : __dirname);
+  const settingsFile = process.env.CODEDB_APP_SETTINGS_FILE || path.join(dataDir, 'app-settings.json');
+  const savedPort = readBootstrapPort(settingsFile);
+  if (savedPort && savedPort > 0) PORT = savedPort;
 }
 
 const gotLock = app.requestSingleInstanceLock();
@@ -127,6 +160,21 @@ if (!gotLock) {
     console.error('[Electron] Avvio non riuscito:', err);
     dialog.showErrorBox(APP_NAME, `Avvio di CodeDB non riuscito: ${err.message || err}`);
     app.quit();
+  });
+
+  app.on('before-quit', (event) => {
+    // Se esistono ancora finestre aperte, proteggiChiusura gestisce prima la
+    // conferma di chiusura (will-prevent-unload) e richiama app.quit() solo
+    // dopo la chiusura effettiva: non fermare il server finché l'utente può
+    // ancora annullare l'uscita.
+    if (BrowserWindow.getAllWindows().length > 0) return;
+    if (!embeddedServer || serverShutdownState === 'stopped') return;
+    event.preventDefault();
+    if (serverShutdownState === 'stopping') return;
+    arrestaServerIncorporato().then((timedOut) => {
+      if (timedOut) app.exit(0);
+      else app.quit();
+    });
   });
 
   app.on('window-all-closed', () => {
@@ -239,7 +287,9 @@ async function main() {
       if (typeof srv.startServer !== 'function') {
         throw new Error('server.js non espone startServer(): versione incompatibile.');
       }
+      embeddedServer = srv;
       await srv.startServer();
+      if (srv.server) proteggiDesktop(srv.server, INSTANCE_SECRET);
     } catch (err) {
       dialog.showErrorBox(APP_NAME, `Impossibile avviare il server CodeDB: ${err.message}`);
       app.quit();
@@ -308,7 +358,19 @@ function createWindow() {
     contents.zoomLevel += direzione === 'in' ? 0.5 : -0.5;
   });
 
-  mainWindow.loadURL(`http://${HOST}:${PORT}`);
+  const urlServer = `http://${HOST}:${PORT}`;
+  const setCookie = contents.session && contents.session.cookies
+    ? contents.session.cookies.set({
+      url: urlServer,
+      name: 'codedb_desktop',
+      value: INSTANCE_SECRET,
+      httpOnly: true,
+      sameSite: 'strict',
+    }).catch((err) => { console.warn('[Electron] Impossibile impostare il cookie locale:', err.message); })
+    : Promise.resolve();
+  setCookie.finally(() => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.loadURL(urlServer);
+  });
 
   // Evita il lampo bianco mostrando la finestra solo a caricamento avvenuto.
   mainWindow.once('ready-to-show', () => mainWindow.show());
@@ -351,6 +413,16 @@ function createWindow() {
         console.warn('[Electron] Impossibile aprire il link esterno: ' + err.message);
       });
     }
+  });
+
+  // Anche i subframe (iframe Split-View) possono navigare solo verso l'origine
+  // locale di CodeDB: mai verso siti esterni o schemi arbitrari.
+  mainWindow.webContents.on('will-frame-navigate', (event) => {
+    const nostra = `http://${HOST}:${PORT}`;
+    let destinazione = null;
+    try { destinazione = new URL(event.url); } catch { /* URL non valida */ }
+    if (destinazione && destinazione.origin === new URL(nostra).origin) return;
+    event.preventDefault();
   });
 
   mainWindow.on('closed', () => {

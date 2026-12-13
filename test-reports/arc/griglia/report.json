@@ -5,10 +5,125 @@
     "Data e ora inline: precisione UTC, Invio/blur, Escape, validazione correggibile, tastiera e due temi a tre larghezze",
     "Griglia virtualizzata: ora modificabile e non tagliata, altezza riga invariata",
     "Date UTC e ObjectId: conversione conservata, valore invalido non inviato",
-    "Textarea documento: lint, formattazione, minificazione e payload doc:replace"
+    "Textarea documento: lint, formattazione, minificazione e payload doc:replace",
+    "Duplica e modifica: Arc dinamico, anteprima, checkbox, validazione e riapertura senza doppi invii",
+    "Inserimento: campi Arc dinamici, valore false distinto dal vuoto, cambio tipo e rimozione",
+    "Geometria: Arc Button/Select/Textarea nel dialogo annidato, GeoJSON restituito alla bozza",
+    "Date invalide e ore incomplete: nessun invio, nessuna omissione silenziosa, bozza conservata",
+    "Form e popup a 390/768/1440, due temi; errore server conserva bozza e permette riprova",
+    "Modifica colonna: Checkbox NULL e Select conversione BSON",
+    "Smontaggio React quando la griglia elimina la cella in modifica"
   ],
-  "layouts": [],
-  "errors": [],
+  "layouts": [
+    {
+      "theme": "light",
+      "width": 390,
+      "page": 390,
+      "formOverflow": 0,
+      "modal": [
+        1,
+        389
+      ],
+      "menu": [
+        17,
+        373
+      ]
+    },
+    {
+      "theme": "light",
+      "width": 768,
+      "page": 768,
+      "formOverflow": 0,
+      "modal": [
+        1,
+        767
+      ],
+      "menu": [
+        31,
+        415
+      ]
+    },
+    {
+      "theme": "light",
+      "width": 1440,
+      "page": 1440,
+      "formOverflow": 0,
+      "modal": [
+        310,
+        1130
+      ],
+      "menu": [
+        341,
+        1085
+      ]
+    },
+    {
+      "theme": "dark",
+      "width": 390,
+      "page": 390,
+      "formOverflow": 0,
+      "modal": [
+        1,
+        389
+      ],
+      "menu": [
+        17,
+        373
+      ]
+    },
+    {
+      "theme": "dark",
+      "width": 768,
+      "page": 768,
+      "formOverflow": 0,
+      "modal": [
+        1,
+        767
+      ],
+      "menu": [
+        31,
+        415
+      ]
+    },
+    {
+      "theme": "dark",
+      "width": 1440,
+      "page": 1440,
+      "formOverflow": 0,
+      "modal": [
+        310,
+        1130
+      ],
+      "menu": [
+        341,
+        1085
+      ]
+    }
+  ],
+  "errors": [
+    "Loading the image 'https://tile.openstreetmap.org/13/4380/3043.png' violates the following Content Security Policy directive: \"img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com\". The action has been blocked.",
+    "Loading the image 'https://tile.openstreetmap.org/13/4380/3044.png' violates the following Content Security Policy directive: \"img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com\". The action has been blocked.",
+    "Loading the image 'https://tile.openstreetmap.org/13/4379/3043.png' violates the following Content Security Policy directive: \"img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com\". The action has been blocked.",
+    "Loading the image 'https://tile.openstreetmap.org/13/4381/3043.png' violates the following Content Security Policy directive: \"img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com\". The action has been blocked.",
+    "Loading the image 'https://tile.openstreetmap.org/13/4379/3044.png' violates the following Content Security Policy directive: \"img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com\". The action has been blocked.",
+    "Loading the image 'https://tile.openstreetmap.org/13/4381/3044.png' violates the following Content Security Policy directive: \"img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com\". The action has been blocked.",
+    "Loading the image 'https://tile.openstreetmap.org/13/4378/3043.png' violates the following Content Security Policy directive: \"img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com\". The action has been blocked.",
+    "Loading the image 'https://tile.openstreetmap.org/13/4382/3043.png' violates the following Content Security Policy directive: \"img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com\". The action has been blocked.",
+    "Loading the image 'https://tile.openstreetmap.org/13/4378/3044.png' violates the following Content Security Policy directive: \"img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com\". The action has been blocked.",
+    "Loading the image 'https://tile.openstreetmap.org/13/4382/3044.png' violates the following Content Security Policy directive: \"img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com\". The action has been blocked.",
+    "Loading the image 'https://tile.openstreetmap.org/15/17521/12175.png' violates the following Content Security Policy directive: \"img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com\". The action has been blocked.",
+    "Loading the image 'https://tile.openstreetmap.org/15/17522/12175.png' violates the following Content Security Policy directive: \"img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com\". The action has been blocked.",
+    "Loading the image 'https://tile.openstreetmap.org/15/17521/12174.png' violates the following Content Security Policy directive: \"img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com\". The action has been blocked.",
+    "Loading the image 'https://tile.openstreetmap.org/15/17522/12174.png' violates the following Content Security Policy directive: \"img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com\". The action has been blocked.",
+    "Loading the image 'https://tile.openstreetmap.org/15/17521/12176.png' violates the following Content Security Policy directive: \"img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com\". The action has been blocked.",
+    "Loading the image 'https://tile.openstreetmap.org/15/17522/12176.png' violates the following Content Security Policy directive: \"img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com\". The action has been blocked.",
+    "Loading the image 'https://tile.openstreetmap.org/15/17520/12175.png' violates the following Content Security Policy directive: \"img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com\". The action has been blocked.",
+    "Loading the image 'https://tile.openstreetmap.org/15/17523/12175.png' violates the following Content Security Policy directive: \"img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com\". The action has been blocked.",
+    "Loading the image 'https://tile.openstreetmap.org/15/17520/12174.png' violates the following Content Security Policy directive: \"img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com\". The action has been blocked.",
+    "Loading the image 'https://tile.openstreetmap.org/15/17523/12174.png' violates the following Content Security Policy directive: \"img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com\". The action has been blocked.",
+    "Loading the image 'https://tile.openstreetmap.org/15/17520/12176.png' violates the following Content Security Policy directive: \"img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com\". The action has been blocked.",
+    "Loading the image 'https://tile.openstreetmap.org/15/17523/12176.png' violates the following Content Security Policy directive: \"img-src 'self' data: blob: https://*.tile.openstreetmap.org https://*.basemaps.cartocdn.com\". The action has been blocked."
+  ],
   "requests": [],
   "editing": []
 }

@@ -17,6 +17,7 @@
  * ------------------------------------------------------------------------- */
 
 import { $, emit, esc, toast, conCaricamento, notifica } from './utils.js';
+import { initMobileUpdates } from './mobile-updates.js';
 
 let dati = null;
 
@@ -64,7 +65,7 @@ async function initAggiornamentiDesktop() {
 }
 
 export function initAbout() {
-  initAggiornamentiDesktop();
+  if (!initMobileUpdates()) initAggiornamentiDesktop();
 
   const btn = $('#btn-about');
   if (btn) {
@@ -139,11 +140,11 @@ function disegna(corpo) {
     </details>
 
     <details class="about-dettaglio">
-      <summary>Librerie di terze parti (${dati.dipendenze.length})</summary>
+      <summary>Librerie di terze parti (${(dati.dipendenze || []).length})</summary>
       <table class="about-tabella">
         <thead><tr><th>Libreria</th><th>Versione</th><th>Licenza</th></tr></thead>
         <tbody>
-          ${dati.dipendenze.map((d) => `
+          ${(dati.dipendenze || []).map((d) => `
             <tr>
               <td>${esc(d.nome)}${d.nota ? `<em> — ${esc(d.nota)}</em>` : ''}</td>
               <td>${esc(d.versione || '—')}</td>

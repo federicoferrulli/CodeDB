@@ -8,6 +8,7 @@
 // scrittura (drop, delete, query di scrittura, backup...) su qualunque DBMS.
 
 import { $, emit, esc, iniziaCaricamento, lucideIconHtml as ICO, refreshLucideIcons } from './utils.js';
+import { attaccaPuliziaRicerca } from './ricerca-clear.js';
 // Il modulo unico della griglia: stessa finestra virtuale della vista Dati e
 // della tab ⚡ (vedi griglia.js).
 import { capacita, finestraVirtuale, vaVirtualizzata, disegnaCorpo } from './griglia.js';
@@ -106,6 +107,14 @@ export function initAuditLog() {
     dbFilter.addEventListener('input', () => {
       clearTimeout(debounceTimer);
       debounceTimer = setTimeout(resetAndFetch, 400);
+    });
+    attaccaPuliziaRicerca(dbFilter, {
+      label: 'Pulisci filtro database',
+      target: '#audit-log-list',
+      onClear: () => {
+        clearTimeout(debounceTimer);
+        resetAndFetch();
+      },
     });
   }
 

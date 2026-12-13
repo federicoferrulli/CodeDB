@@ -10,6 +10,7 @@ import { queryDocument, documentoVisibile } from './query-document.js';
 import { $, emit, displayValue, displayValueBreve, ejsonKind, initToolbarDropdown, buildJsonNode, esc, showSkeletonGrid, toast, isForActiveTab, isSqlType, lucideIconHtml as ICO, refreshLucideIcons, scaricaFile, notifica } from './utils.js';
 import { initSnippetManager } from './snippet-manager.js';
 import { serializzaJsonStandard } from './export-json.js';
+import { attaccaPuliziaRicerca, sincronizzaPuliziaRicerca } from './ricerca-clear.js';
 import { trackPending, markPaused } from './pending-queries.js';
 import { SqlChunker, formatBytes } from './sql-chunker.js';
 import { azioneApriFileQuery, nomeFileSalvaQuery, usaChunkingSql } from './query-file.js';
@@ -146,7 +147,11 @@ export function restoreQueryView(q) {
   const container = $('#query-editor-container');
   if (container) { container.style.height = q.editorHeight || ''; container.style.flex = q.editorHeight ? 'none' : ''; }
   if ($('#query-table-view')) $('#query-table-view').scrollTop = q.scroll || 0;
-  if ($('#query-schema-search')) $('#query-schema-search').value = q.schemaSearch || '';
+  const schemaSearch = $('#query-schema-search');
+  if (schemaSearch) {
+    schemaSearch.value = q.schemaSearch || '';
+    sincronizzaPuliziaRicerca(schemaSearch);
+  }
   filterQuerySchemaBrowser(q.schemaSearch || '');
   renderQueryTarget();
 }
@@ -509,13 +514,13 @@ export function initQueryTab() {
       clearTimeout(attesaFiltro);
       attesaFiltro = setTimeout(() => filterQuerySchemaBrowser(valore), 120);
     });
-    // Esc svuota la ricerca senza dover cancellare a mano.
-    schemaSearchInput.addEventListener('keydown', (e) => {
-      if (e.key !== 'Escape' || !schemaSearchInput.value) return;
-      e.stopPropagation();
-      schemaSearchInput.value = '';
-      clearTimeout(attesaFiltro);
-      filterQuerySchemaBrowser('');
+    attaccaPuliziaRicerca(schemaSearchInput, {
+      label: 'Pulisci ricerca schema',
+      target: '#query-schema-tree',
+      onClear: () => {
+        clearTimeout(attesaFiltro);
+        filterQuerySchemaBrowser('');
+      },
     });
   }
 

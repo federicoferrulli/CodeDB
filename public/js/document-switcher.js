@@ -6,6 +6,7 @@ import { $, showContextMenu, hideContextMenu, reorderById, refreshLucideIcons, t
 import { openConnModal } from './connection.js';
 import { closeDrawers } from './responsive.js';
 import { openNavigationSheet, closeNavigationSheet, renderDataEmpty, mountArcControls } from '../arc/ui.js';
+import { attaccaPuliziaRicerca } from './ricerca-clear.js';
 
 // Legge il registro esistente: selezione, chiusura e riordino conservano le stesse guardie.
 export function initDocumentSwitcher() {
@@ -23,18 +24,20 @@ export function initDocumentSwitcher() {
   document.body.append(panel);
   mountArcControls(panel);
   const search = $('#documents-search');
+  attaccaPuliziaRicerca(search, { label: 'Pulisci ricerca schede aperte', target: panel.querySelector('.documents-list') });
   const mq = window.matchMedia('(max-width: 900px)');
   let open = false;
   let listResize;
   opener.setAttribute('aria-controls', panel.id);
   opener.setAttribute('aria-expanded', 'false');
-  const close = () => {
+  const close = ({ replaced = false } = {}) => {
     if (!open) return;
     open = false;
     listResize?.disconnect();
     hideContextMenu();
-    closeNavigationSheet();
     opener.setAttribute('aria-expanded', 'false');
+    if (replaced) return;
+    closeNavigationSheet();
     (mq.matches ? opener : $('#tab-bar [aria-selected="true"]') || $('#menu-conns-btn')).focus({ preventScroll: true });
   };
   mq.addEventListener('change', close);
@@ -126,7 +129,7 @@ export function initDocumentSwitcher() {
   search.addEventListener('input', () => render());
   opener.addEventListener('click', () => {
     if (open) { close(); return; }
-    closeDrawers({ immediate: true });
+    if ($('#query-schema-sidebar')?.classList.contains('open')) closeDrawers({ immediate: true });
     saveWorkspaceInputs(); search.value = ''; render();
     open = true;
     opener.setAttribute('aria-expanded', 'true');

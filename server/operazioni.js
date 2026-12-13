@@ -9,15 +9,14 @@ const { createImportOperationRegistry } = require('../db/importOperations');
 const { createRestoreOperationRegistry } = require('../db/restoreOperations');
 const { creaDiario } = require('../db/diarioOperazioni');
 const { createImportUploadRegistry } = require('../db/importUploads');
+const { createTransferManager } = require('../db/transferManager');
 const { createArchivioUpload } = require('../db/uploadDisco');
 const { creaModuloArtefatti } = require('./http-artefatti');
 const { resolveBackupPath: confineBackupPath, backupRootFor } = require('../backup/lib/policy');
 const { pianoRinomina, improntaDatabase, confrontaStatoCorrente } = require('../db/rinominaSicura');
 const fs = require('fs');
 const os = require('os');
-const { createLogger } = require('../backup/lib/logger');
-const { runBackup } = require('../backup/lib/engine');
-const { runRestore } = require('../backup/lib/restore');
+const MAX_LOG_TRASFERIMENTI_BYTES = 5 * 1024 * 1024;
 
 function createModule({ config, identita }) {
   const BACKUP_ROOT = config.env.CODEDB_BACKUPS_DIR || path.join(config.rootDir, 'backups');
@@ -35,6 +34,9 @@ function createModule({ config, identita }) {
   });
   const importOperations = createImportOperationRegistry({ diario: diarioImport });
   const restoreOperations = createRestoreOperationRegistry();
+  const transferManager = createTransferManager({
+    maxConcurrent: Number(config.env.CODEDB_MAX_CONCURRENT_TRANSFERS) || 3,
+  });
 
   const importUploads = createImportUploadRegistry({
     maxBytes: Number(config.env.CODEDB_MAX_IMPORT_BYTES) || 64 * 1024 * 1024,
@@ -72,7 +74,14 @@ function createModule({ config, identita }) {
       try {
         const dir = path.join(backupRootOf({ ownerId: evento.ownerId }), 'artefatti');
         fs.mkdirSync(dir, { recursive: true });
-        fs.appendFileSync(path.join(dir, 'trasferimenti.log'), `${JSON.stringify(evento)}\n`, 'utf8');
+        const logFile = path.join(dir, 'trasferimenti.log');
+        try {
+          if (fs.statSync(logFile).size >= MAX_LOG_TRASFERIMENTI_BYTES) {
+            try { fs.unlinkSync(`${logFile}.1`); } catch { /* assente */ }
+            fs.renameSync(logFile, `${logFile}.1`);
+          }
+        } catch { /* file nuovo */ }
+        fs.appendFileSync(logFile, `${JSON.stringify(evento)}\n`, 'utf8');
       } catch (_) { /* l'audit non ferma il trasferimento */ }
     },
   });
@@ -121,6 +130,9 @@ function createModule({ config, identita }) {
     // I file della rinomina non sono un backup dell'utente: vivono in una
     // cartella temporanea e spariscono comunque vada. Metterli fra i backup del
     // tenant sporcherebbe il catalogo con voci che nessuno ha chiesto.
+    const { createLogger } = require('../backup/lib/logger');
+    const { runBackup } = require('../backup/lib/engine');
+    const { runRestore } = require('../backup/lib/restore');
     const destRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'codedb-rinomina-'));
     const log = createLogger(path.join(destRoot, 'rinomina.log'), { quiet: true });
     const connName = sess.connName || 'ui-session';
@@ -207,15 +219,40 @@ function createModule({ config, identita }) {
     }
   }
 
+  function aggiornaLimiti(env = config.liveEnv || config.env) {
+    transferManager.aggiornaLimiti?.({
+      maxConcurrent: Number(env.CODEDB_MAX_CONCURRENT_TRANSFERS) || 3,
+    });
+    const maxBytes = Number(env.CODEDB_MAX_IMPORT_BYTES) || 64 * 1024 * 1024;
+    importUploads.aggiornaLimiti?.({
+      maxBytes,
+      maxActive: Number(env.CODEDB_MAX_IMPORT_UPLOADS) || 4,
+      maxPerOwner: Number(env.CODEDB_MAX_IMPORT_UPLOADS_PER_OWNER) || 2,
+      maxTotalBytes: Number(env.CODEDB_MAX_IMPORT_TOTAL_BYTES) || maxBytes,
+    });
+    const quota = Number(env.CODEDB_ARTEFATTI_QUOTA_BYTES);
+    const retention = Number(env.CODEDB_ARTEFATTI_RETENTION_MS);
+    archivioUpload.aggiornaLimiti?.({
+      ttlMs: Number(env.CODEDB_ARTEFATTI_TTL_MS) || 24 * 60 * 60 * 1000,
+      maxBytes: Number(env.CODEDB_ARTEFATTI_MAX_BYTES) || 10 * 1024 * 1024 * 1024,
+      maxChunkBytes: Number(env.CODEDB_ARTEFATTI_MAX_BLOCCO) || 4 * 1024 * 1024,
+      maxPerOwner: Number(env.CODEDB_MAX_IMPORT_UPLOADS_PER_OWNER) || 2,
+      quotaTenantBytes: quota > 0 ? quota : Infinity,
+      conservaFinaliMs: retention > 0 ? retention : Infinity,
+    });
+  }
+
   return {
     importOperations,
     restoreOperations,
     importUploads,
+    transferManager,
     archivioUpload,
     artefatti,
     backupRootOf,
     resolveBackupPath,
-    rinominaViaDump
+    rinominaViaDump,
+    aggiornaLimiti,
   };
 }
 

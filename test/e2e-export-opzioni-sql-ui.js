@@ -32,8 +32,8 @@ const { creaPianoExport } = require('../db/exportPlan');
     });
     if (process.argv.includes('--mutant-download')) await page.route('**/js/exportimport.js', async route => {
       const response = await route.fetch(), source = await response.text();
-      const avvio = "const started = await emit('database:export:start'";
-      const body = source.replace(avvio, "if (plan.formato === 'mongosh') socket.emit('database:export:execute', { tabId, planHash: plan.fingerprint });\n    " + avvio);
+      const avvio = "const res = await emit('transfers:database-export:start'";
+      const body = source.replace(avvio, "if (plan.formato === 'mongosh') socket.emit('transfers:mongo-copy:start', { tabId: wizard.tabId, planHash: plan.fingerprint });\n    " + avvio);
       assert.notEqual(body, source, 'la mutazione deve eseguire una copia anche al download nella fixture');
       await route.fulfill({ response, body });
     });
@@ -57,6 +57,7 @@ const { creaPianoExport } = require('../db/exportPlan');
       const { createTab, tabs } = await import('/js/tabs.js');
       const { impostaSocket } = await import('/js/socket.js');
       const { exportDatabase, exportImportMenuItems } = await import('/js/exportimport.js');
+      const { bindTransfersSocket } = await import('/js/transfers.js');
       const tab = createTab({ id: 'export-opzioni', connName: 'Mongo origine' });
       const arrivo = createTab({ id: 'arrivo', connName: 'Mongo archivio' });
       arrivo.state.connected = true;
@@ -64,30 +65,75 @@ const { creaPianoExport } = require('../db/exportPlan');
       Object.assign(altro.state, { dbType: 'mysql', connected: true });
       window.copieRichieste = [];
       const formati = new Map();
-      let formatoDownload;
+      const tickets = new Map();
+      let seq = 0;
       const eventi = new Map();
-      window.notificaExport = (nome, valore) => eventi.get(nome)?.(valore);
-      impostaSocket({ connected: true, on(nome, fn) { eventi.set(nome, fn); }, off(nome, fn) { if (eventi.get(nome) === fn) eventi.delete(nome); }, async emit(nome, payload, ack) {
+      window.notificaExport = (nome, valore) => {
+        for (const fn of eventi.get(nome) || []) fn(valore);
+      };
+      impostaSocket({ connected: true, on(nome, fn) {
+        if (!eventi.has(nome)) eventi.set(nome, new Set());
+        eventi.get(nome).add(fn);
+      }, off(nome, fn) {
+        eventi.get(nome)?.delete(fn);
+      }, async emit(nome, payload, ack) {
         if (nome === 'database:export:plan') {
           const risposta = await window.pianificaExport(payload, tab.state.dbType);
           formati.set(risposta.plan.fingerprint, risposta.plan.formato);
           ack(risposta);
-        }
-        else if (nome === 'database:export:execute') {
+        } else if (nome === 'transfers:mongo-copy:start') {
           window.copieRichieste.push(payload);
-          window.terminaCopia = ack;
-        }
-        else if (nome === 'database:export:start') {
+          const id = `tr-copy-${++seq}`;
+          const job = {
+            id,
+            kind: 'copy-mongo',
+            tabId: payload.tabId,
+            connection: 'Mongo archivio',
+            db: 'archivio',
+            label: 'Copia negozio → archivio',
+            status: 'in_corso',
+            phase: 'in_corso',
+            pausable: true,
+            confirmCancelNeeded: true,
+            rows: 0,
+            bytes: 0,
+            createdAt: `2026-12-09T10:00:0${seq}Z`,
+          };
+          window.copiaAttiva = job;
+          ack?.({ ok: true, transfer: job });
+        } else if (nome === 'transfers:database-export:start') {
           window.improntaEseguita = payload.fingerprint;
-          formatoDownload = formati.get(payload.fingerprint);
-          ack({ ok: true, operation: { id: 'export' } });
-        } else if (nome === 'database:export:status') {
-          const file = formatoDownload === 'mongosh'
+          const formato = formati.get(payload.fingerprint);
+          const id = `tr-exp-${++seq}`;
+          const file = formato === 'mongosh'
             ? { filename: 'negozio.mongosh.js', url: 'data:text/javascript,db.getName()%3B' }
             : { filename: 'negozio.sql', url: 'data:text/plain,SELECT%201%3B' };
-          ack({ ok: true, operation: { status: 'completato', ...file, rows: 1, collections: 1, views: 0 } });
+          tickets.set(id, file);
+          const job = {
+            id,
+            kind: 'export-database',
+            tabId: payload.tabId,
+            connection: 'prova',
+            db: 'negozio',
+            label: `Export DB negozio (${formato})`,
+            status: 'completato',
+            phase: 'completato',
+            rows: 1,
+            bytes: 64,
+            artifact: { id: `art-${seq}`, filename: file.filename, size: 64 },
+            summary: { tabelle: 1, viste: 0, righe: 1 },
+            createdAt: `2026-12-09T10:00:0${seq}Z`,
+          };
+          window.ultimoExportId = id;
+          ack?.({ ok: true, transfer: job });
+        } else if (nome === 'transfers:download-ticket') {
+          const file = tickets.get(payload.id);
+          ack?.(file ? { ok: true, ...file } : { ok: false, error: 'Ticket non trovato' });
+        } else if (nome === 'transfers:list') {
+          ack?.({ ok: true, transfers: [] });
         } else ack?.({ ok: true, databases: [], collections: [] });
       } });
+      bindTransfersSocket();
       window.apriExport = async ({ dbType, singola }) => {
         tabs.activeId = tab.id;
         Object.assign(tab.state, { connected: true, dbType });
@@ -133,10 +179,14 @@ const { creaPianoExport } = require('../db/exportPlan');
     assert.match(await page.locator('#piano-avvisi').innerText(), /trigger di aggiornamento/);
     assert.deepEqual(richiesta.opzioniSql, { tabelle: 'se-assente', righe: 'ignora' });
     assert.notEqual(impronta, primaImpronta);
-    const download = page.waitForEvent('download');
     await page.locator('#piano-ok').click();
+    const scaricaSql = page.locator('#transfers-tray .transfer-row [data-action="download"]').first();
+    await scaricaSql.waitFor({ state: 'visible' });
+    const download = page.waitForEvent('download');
+    await scaricaSql.click();
     assert.equal((await download).suggestedFilename(), 'negozio.sql');
     assert.equal(await page.evaluate(() => window.improntaEseguita), impronta);
+    await page.locator('#transfers-tray .transfer-row [data-action="remove"]').first().click();
 
     await page.setViewportSize({ width: 390, height: 844 });
     await apri('postgresql');
@@ -232,16 +282,21 @@ const { creaPianoExport } = require('../db/exportPlan');
     const invii = () => page.evaluate(() => window.copieRichieste);
     assert(!Object.hasOwn(richiesta, 'destinazioneMongo'));
     assert.deepEqual(await invii(), []);
-    const downloadMongo = page.waitForEvent('download');
     await page.getByRole('button', { name: 'Scarica script', exact: true }).click();
+    const scaricaMongo = page.locator('#transfers-tray .transfer-row [data-action="download"]').first();
+    await scaricaMongo.waitFor({ state: 'visible' });
+    const downloadMongo = page.waitForEvent('download');
+    await scaricaMongo.click();
     const fileMongo = await downloadMongo;
     assert.equal(fileMongo.suggestedFilename(), 'negozio.mongosh.js');
     assert.equal(await require('node:fs/promises').readFile(await fileMongo.path(), 'utf8'), 'db.getName();');
     assert.equal(await page.evaluate(() => window.improntaEseguita), impronta);
     assert.deepEqual(await invii(), [], 'scaricare lo script lascia la copia su MongoDB in attesa di esecuzione esterna');
+    await page.locator('#transfers-tray .transfer-row [data-action="remove"]').first().click();
 
-    const report = page.locator('#dbexport-esito');
     const destinazione = page.locator('#dbexport-mongo-database');
+    const rigaCopia = () => page.locator('#transfers-tray .transfer-row').first();
+    const dettagliCopia = () => rigaCopia().locator('.transfer-details');
     await apri('mongodb', 'clienti');
     await scegliMongo();
     assert.equal(await page.locator('#dbexport-formato').inputValue(), 'mongo-diretto');
@@ -270,51 +325,66 @@ const { creaPianoExport } = require('../db/exportPlan');
     await anteprima();
     assert.notEqual(impronta, vecchia);
     await page.getByRole('button', { name: 'Avvia copia', exact: true }).click();
-    await page.waitForSelector('#dbexport-esito[data-stato="in_corso"]');
-    assert(await page.locator('#dbexport-cancel').isDisabled());
+    await page.waitForSelector('#transfers-tray .transfer-row[data-status="in_corso"]');
     assert.deepEqual(await invii(), [{ tabId: 'export-opzioni', planHash: impronta }]);
-    const avanzamento = { tabId: 'export-opzioni', planHash: impronta, collection: 'clienti', rows: 2, risultato: { inseriti: 2 } };
-    await page.evaluate(p => window.notificaExport('database:export:progress', p), { ...avanzamento, planHash: vecchia });
-    assert.equal(await report.locator('[data-conteggio="inseriti"]').count(), 0);
-    await page.evaluate(p => window.notificaExport('database:export:progress', p), avanzamento);
-    assert.equal(await report.locator('[data-conteggio="inseriti"]').innerText(), '2');
+    await rigaCopia().locator('[data-action="details"]').click();
+    await page.evaluate(() => {
+      window.notificaExport('transfers:update', {
+        type: 'update',
+        job: { ...window.copiaAttiva, rows: 2, currentObject: 'clienti', summary: { inseriti: 2 } },
+      });
+    });
+    assert.equal(await dettagliCopia().locator('[data-conteggio="inseriti"]').innerText(), '2');
     const conteggi = { inseriti: 3, aggiornati: 1, sostituiti: 0, mantenuti: 2, collectionCreate: 0, collectionRicreate: 1, visteCreate: 0, visteRicreate: 0 };
-    await page.evaluate(risultato => window.terminaCopia({ ok: true, risultato }), conteggi);
-    await page.waitForSelector('#dbexport-esito[data-stato="completata"]');
-    for (const [campo, numero] of Object.entries(conteggi)) assert.equal(await report.locator(`[data-conteggio="${campo}"]`).innerText(), String(numero));
-    await page.locator('#dbexport-cancel').click();
+    await page.evaluate(summary => {
+      window.notificaExport('transfers:update', {
+        type: 'update',
+        job: { ...window.copiaAttiva, status: 'completato', phase: 'completato', rows: 6, summary },
+      });
+    }, conteggi);
+    await page.waitForSelector('#transfers-tray .transfer-row[data-status="completato"]');
+    for (const [campo, numero] of Object.entries(conteggi)) assert.equal(await dettagliCopia().locator(`[data-conteggio="${campo}"]`).innerText(), String(numero));
+    await rigaCopia().locator('[data-action="remove"]').click();
 
     await apri('mongodb');
     await scegliMongo();
     await destinazione.fill('parziale');
     await anteprima();
     await page.locator('#piano-ok').click();
-    await page.waitForSelector('#dbexport-esito[data-stato="in_corso"]');
-    await page.evaluate(() => window.terminaCopia({ ok: false, error: 'Chiave duplicata in clienti.',
-      risultato: { inseriti: 2, aggiornati: 0 } }));
-    await page.waitForSelector('#dbexport-esito[data-stato="interrotta"]');
-    assert.match(await report.innerText(), /Chiave duplicata/);
-    assert.equal(await report.locator('[data-conteggio="inseriti"]').innerText(), '2');
-    assert.equal(await report.locator('[data-conteggio="mantenuti"]').count(), 0);
+    await page.waitForSelector('#transfers-tray .transfer-row[data-status="in_corso"]');
+    await rigaCopia().locator('[data-action="details"]').click();
+    await page.evaluate(() => {
+      window.notificaExport('transfers:update', {
+        type: 'update',
+        job: { ...window.copiaAttiva, status: 'fallito', phase: 'fallito', error: 'Chiave duplicata in clienti.', summary: { inseriti: 2, aggiornati: 0 } },
+      });
+    });
+    await page.waitForSelector('#transfers-tray .transfer-row[data-status="fallito"]');
+    assert.match(await dettagliCopia().innerText(), /Chiave duplicata/);
+    assert.equal(await dettagliCopia().locator('[data-conteggio="inseriti"]').innerText(), '2');
+    assert.equal(await dettagliCopia().locator('[data-conteggio="mantenuti"]').count(), 0);
     assert.equal((await invii()).length, 2);
-    await page.locator('#dbexport-cancel').click();
-    for (const disconnessa of [false, true]) {
+    await rigaCopia().locator('[data-action="remove"]').click();
+    for (const errore of ['Permesso revocato.', 'Connessione interrotta durante la copia.']) {
       await apri('mongodb');
       await scegliMongo();
       await destinazione.fill('copia');
       await anteprima();
       await page.locator('#piano-ok').click();
-      await page.waitForSelector('#dbexport-esito[data-stato="in_corso"]');
-      await page.evaluate(disconnessa => {
-        if (disconnessa) window.notificaExport('disconnect');
-        else window.terminaCopia({ ok: false, error: 'Permesso revocato.' });
-      }, disconnessa);
-      await page.waitForSelector('#dbexport-esito[data-stato="interrotta"]');
-      assert.match(await report.innerText(), disconnessa ? /Esito della copia da verificare/ : /Copia non completata.*Permesso revocato/s);
-      assert.equal(await report.locator('[data-conteggio]').count(), 0);
-      await page.locator('#dbexport-cancel').click();
+      await page.waitForSelector('#transfers-tray .transfer-row[data-status="in_corso"]');
+      await rigaCopia().locator('[data-action="details"]').click();
+      await page.evaluate(msg => {
+        window.notificaExport('transfers:update', {
+          type: 'update',
+          job: { ...window.copiaAttiva, status: 'fallito', phase: 'fallito', error: msg, summary: null },
+        });
+      }, errore);
+      await page.waitForSelector('#transfers-tray .transfer-row[data-status="fallito"]');
+      assert.match(await dettagliCopia().innerText(), new RegExp(errore.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')));
+      assert.equal(await dettagliCopia().locator('[data-conteggio]').count(), 0);
+      await rigaCopia().locator('[data-action="remove"]').click();
     }
-    assert.equal((await invii()).length, 4, 'un clic di conferma genera un solo invio, anche dopo aver perso la connessione');
+    assert.equal((await invii()).length, 4, 'un clic di conferma genera un solo invio per ogni copia confermata');
     console.log('OK Wizard SQL, BSON, download mongosh e copia diretta con destinazione confermata e conteggi reali o parziali.');
   } finally {
     await browser?.close();

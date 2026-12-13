@@ -2,7 +2,9 @@ import { $, emit as emitSocket, esc, refreshLucideIcons, scaricaFile, toast } fr
 import { socket } from './socket.js';
 import { chiediConferma } from './conferma.js';
 import { closeDrawers } from './responsive.js';
+import { collegaSwipeTab } from './mobile-gestures.js';
 import { mountArcControls, renderDataEmpty, openNavigationSheet, closeNavigationSheet } from '../arc/ui.js';
+import { attaccaPuliziaRicerca } from './ricerca-clear.js';
 
 // La sezione conserva il workspace montato: tornare ai dati non perde editor o selezioni.
 const STATI = { running: 'In corso', pending: 'Conferma richiesta', confirmed: 'Conferma utilizzata', completed: 'Completata', rejected: 'Rifiutata', failed: 'Fallita', partial: 'Parzialmente applicata', rolled_back: 'Ripristinata dopo errore', expired: 'Scaduta', unknown: 'Esito non disponibile' };
@@ -108,6 +110,14 @@ export function initMcpPanel() {
     </div>`;
   area.appendChild(panel); paint();
   filterContent = q('#mcp-filter-content');
+  attaccaPuliziaRicerca(q('#mcp-filters input[name="search"]'), {
+    label: 'Pulisci ricerca attività MCP',
+    target: '#mcp-activity-list',
+    onClear: () => {
+      clearTimeout(filterTimer);
+      loadActivity(true);
+    },
+  });
   // Il drawer sposta gli stessi controlli fuori dal pannello, conservandone lo stato.
   for (const [event, handler] of [['click', onClick], ['input', onInput], ['change', onChange], ['submit', onSubmit]]) filterContent.addEventListener(event, e => { e.stopPropagation(); handler(e); });
   matchMedia('(max-width: 700px)').addEventListener('change', () => { if (filtersInSheet) closeNavigationSheet(true); filterContent.hidden = true; q('[data-action="toggle-filters"]').setAttribute('aria-expanded', 'false'); });
@@ -124,6 +134,18 @@ export function initMcpPanel() {
     }
     if (e.key === 'Escape' && !q('#mcp-detail').hidden && pane === 'activity') { e.preventDefault(); closeDetail(); }
   });
+  collegaSwipeTab(q('.mcp-content'), {
+    guard: () => visible() && q('#mcp-detail')?.hidden !== false && !document.querySelector('.overlay:not(.hidden), .arc-navigation-sheet, [role="alertdialog"], [role="dialog"], [role="menu"][data-state="open"], [data-arc-select-popup]'),
+    onStep: (step) => {
+      const tabs = [...panel.querySelectorAll('.mcp-tabs [role="tab"]:not([hidden])')];
+      const i = tabs.findIndex(t => t.getAttribute('aria-selected') === 'true');
+      const target = i >= 0 ? tabs[i + step] : null;
+      if (!target) return false;
+      selectPane(target.dataset.pane);
+      target.scrollIntoView({ inline: 'nearest', block: 'nearest' });
+      return true;
+    },
+  });
   document.addEventListener('visibilitychange', schedule);
   socket.on('disconnect', () => { if (visible()) { resetSecret(); generation++; requestSequence++; detailSequence++; clearTimeout(timer); clearActivity(); status = null; const form = q('#mcp-settings-form'); if (form) form.inert = true; error('Connessione interrotta. Riconnessione in corso…'); } });
   socket.on('connect', () => { if (visible()) refreshAll(); });
@@ -131,10 +153,22 @@ export function initMcpPanel() {
   window.addEventListener('beforeunload', e => { if (visible() && (dirty || creatingKey)) { e.preventDefault(); e.returnValue = ''; } });
 }
 
+export function isMcpPanelOpen() { return visible(); }
+export async function closeMcpPanel() {
+  if (!visible()) return true;
+  await close();
+  return !visible();
+}
+
 export async function openMcpPanel() {
   if (!panel) initMcpPanel();
   if (!panel) return;
   if (visible()) { q('#mcp-title').focus(); return; }
+  const appSet = await import('./app-settings-panel.js').catch(() => null);
+  if (appSet?.isAppSettingsOpen?.()) {
+    const ok = await appSet.closeAppSettingsPanel();
+    if (!ok) return;
+  }
   opener = document.activeElement;
   closeDrawers({ immediate: true });
   panel.hidden = false; panel.parentElement.classList.add('mcp-open');

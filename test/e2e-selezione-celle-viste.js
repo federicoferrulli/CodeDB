@@ -34,7 +34,7 @@ const ok = (cond, etichetta, dettaglio = '') => {
 
 // Costruisce nel browser una griglia finta completa (contenitore che scorre,
 // thead con `data-c`, tbody con le celle) e le aggancia la selezione.
-const FABBRICA = `
+function installaFabbricaNelBrowser() {
   window.__creaGriglia = async (nome, righe, colonne) => {
     const { creaSelezioneCelle } = await import('/js/cellselect.js');
     const wrap = document.createElement('div');
@@ -88,7 +88,7 @@ const FABBRICA = `
     });
     return { wrap, tbody, stato, ist };
   };
-`;
+}
 
 (async () => {
   console.log('--- E2E: la selezione di celle in più griglie indipendenti ---');
@@ -102,7 +102,7 @@ const FABBRICA = `
     await page.goto(server.url, { waitUntil: 'domcontentloaded' });
     await page.waitForSelector('#grid', { state: 'attached', timeout: 15000 });
     await page.waitForTimeout(1500);
-    await page.addScriptTag({ content: FABBRICA, type: 'module' });
+    await page.evaluate(installaFabbricaNelBrowser);
     await page.waitForFunction(() => typeof window.__creaGriglia === 'function');
 
     /* --- Due griglie nella stessa pagina --------------------------------- */
