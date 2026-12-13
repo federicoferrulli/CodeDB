@@ -59,7 +59,7 @@ const { startTestServer } = require('./e2e-harness');
           await page.locator('.arc-navigation-sheet [data-grabber]').press('Home');
           await page.waitForTimeout(400);
           dentro(await page.locator(selector).boundingBox(), area, selector);
-          dentro(await page.locator('.arc-navigation-sheet #mobile-bottom-nav').boundingBox(), area, 'Navigazione nel drawer');
+          dentro(await page.locator('[role="dialog"] .arc-navigation-footer-slot #mobile-bottom-nav').boundingBox(), area, 'Navigazione nel drawer');
           await page.evaluate(async () => (await import('/js/responsive.js')).closeDrawers());
         }
       }
@@ -136,7 +136,7 @@ const { startTestServer } = require('./e2e-harness');
       await page.locator('#mobile-nav-conns').click();
       await page.locator('.arc-navigation-sheet [data-grabber]').press('Home');
       await page.waitForTimeout(400);
-      dentro(await page.locator('.arc-navigation-sheet #mobile-bottom-nav').boundingBox(), area, 'Navigazione nel drawer con tastiera');
+      dentro(await page.locator('[role="dialog"] .arc-navigation-footer-slot #mobile-bottom-nav').boundingBox(), area, 'Navigazione nel drawer con tastiera');
       await page.keyboard.press('Escape');
       const modal = page.locator('#modal-audit-log .modal');
       await modal.evaluate(el => el.closest('.overlay').classList.remove('hidden'));
