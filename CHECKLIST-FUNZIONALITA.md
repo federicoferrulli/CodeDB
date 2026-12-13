@@ -1,4 +1,4 @@
-﻿# 📋 Checklist Completa delle Funzionalità di CodeDB
+# 📋 Checklist Completa delle Funzionalità di CodeDB
 
 Questo documento raccoglie l'inventario esaustivo di **tutte le funzionalità, moduli e strumenti** integrati nell'applicativo CodeDB (Backend, Frontend, Desktop Electron, Sicurezza, Query Engine, Mappe GIS, Grafo 3D, Backup e Gateway AI/MCP).
 
@@ -42,8 +42,9 @@ Questo documento raccoglie l'inventario esaustivo di **tutte le funzionalità, m
   - [ ] **PostgreSQL:** visualizzazione degli schemi al livello "Database" e relative tabelle/viste.
   - [ ] **MongoDB:** conteggio stimato dei documenti per collezione.
   - [ ] **MySQL:** visualizzazione database, tabelle e viste.
-- [ ] **Ricerca Istantanea nell'Albero:** Filtro reattivo mentre si digita per individuare velocemente schemi, database, tabelle o collezioni.
+- [ ] **Ricerca Istantanea nell'Albero:** Filtro reattivo mentre si digita per individuare velocemente schemi, database, tabelle o collezioni, con pulsante di pulizia uniforme (`×` / `Esc`), transizione fluida al ripristino e reset automatico al cambio connessione.
 - [ ] **Menu Contestuale dell'Albero:**
+  - [ ] **Barra Azioni Rapide (Database / Schema):** Riga superiore a 4 icone Lucide con divisori verticali (`Query`, `UML`, `Collection`/`Tabella`, `Aggiorna`), tooltip completi e navigazione da tastiera 2D (`←`/`→`, `↑`/`↓`).
   - [ ] **Nuovo Database / Schema:** Creazione rapida con inserimento prima collezione o schema SQL.
   - [ ] **Rinomina:** Ridenominazione di database o tabelle/collezioni (con protezione per schemi di sistema).
   - [ ] **Eliminazione (DROP):** Cancellazione definitiva con conferma di sicurezza.
