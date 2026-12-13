@@ -260,22 +260,29 @@ export function renderDbTree(databases, { query = '' } = {}) {
     label.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       e.stopPropagation();
+      const parolaDb = dbWord();
+      const preposizioneDb = parolaDb === 'schema' ? 'dello' : 'del';
       showContextMenu(e.clientX, e.clientY, [
-        // Utile soprattutto sui database vuoti, dove non c'è alcuna collection
-        // da aprire e quindi nessun modo di raggiungere il Query Engine.
-        { icona: 'zap', label: `Query & Aggregate su questo ${dbWord()}`, action: () => apriQueryDatabase(db.name) },
-        // La panoramica UML dell'intero database: prima si poteva aprire solo
-        // da una tabella, cioe' partendo dal contesto sbagliato.
-        { icona: 'network', label: `Diagramma UML del ${dbWord()}`, action: () => { openDbTab(db.name); setView('uml'); } },
+        {
+          tipo: 'azioni-rapide',
+          azioni: [
+            // Utile soprattutto sui database vuoti, dove non c'è alcuna collection
+            // da aprire e quindi nessun modo di raggiungere il Query Engine.
+            { icona: 'zap', label: 'Query', titolo: `Query & Aggregate su questo ${parolaDb}`, action: () => apriQueryDatabase(db.name) },
+            // La panoramica UML dell'intero database: prima si poteva aprire solo
+            // da una tabella, cioe' partendo dal contesto sbagliato.
+            { icona: 'network', label: 'UML', titolo: `Diagramma UML ${preposizioneDb} ${parolaDb}`, action: () => { openDbTab(db.name); setView('uml'); } },
+            { icona: 'plus', label: collWord(true), titolo: `Nuova ${collWord()}…`, action: () => openCreateColl(db.name) },
+            { icona: 'refresh-cw', label: 'Aggiorna', titolo: 'Aggiorna elenco', action: refreshDbTree },
+          ],
+        },
         '---',
-        { icona: 'plus', label: `Nuova ${collWord()}…`, action: () => openCreateColl(db.name) },
-        { icona: 'plus', label: `Nuovo ${dbWord()}…`, action: openCreateDb },
-        { icona: 'square-pen', label: `Rinomina ${dbWord()}…`, action: () => renameDb(db.name) },
-        { icona: 'refresh-cw', label: 'Aggiorna elenco', action: refreshDbTree },
+        { icona: 'plus', label: `Nuovo ${parolaDb}…`, action: openCreateDb },
+        { icona: 'square-pen', label: 'Rinomina…', action: () => renameDb(db.name) },
         '---',
         ...dbExportImportMenuItems(db.name),
         '---',
-        { icona: 'trash-2', label: `Elimina ${dbWord()}…`, danger: true, action: () => dropDb(db.name) },
+        { icona: 'trash-2', label: `Elimina ${parolaDb}…`, danger: true, action: () => dropDb(db.name) },
       ]);
     });
 

@@ -2513,10 +2513,104 @@ tbody.selezione-celle td.cell-focus { outline: 2px solid var(--accent); outline-
 .context-menu li:hover > .menu-icona { color: var(--fg); }
 .context-menu li.danger > .menu-icona { color: var(--danger); }
 /* La voce senza icona resta allineata a quelle che ce l'hanno. */
-.context-menu:has(.menu-icona) li:not(.separator):not(:has(> .menu-icona))::before {
+.context-menu:has(.menu-icona) li:not(.separator):not(.menu-azioni-rapide):not(:has(> .menu-icona))::before {
   content: '';
   flex: 0 0 auto;
   width: 16px;
+}
+
+/* Barra superiore di azioni rapide (`icona | icona | icona | icona`). */
+.context-menu li.menu-azioni-rapide {
+  display: grid;
+  grid-template-columns: repeat(var(--azioni-rapide-colonne, 4), minmax(0, 1fr));
+  align-items: stretch;
+  gap: 0;
+  padding: 2px 0;
+  border-radius: 0;
+  cursor: default;
+  white-space: normal;
+  background: transparent;
+}
+.context-menu li.menu-azioni-rapide:hover { background: transparent; }
+
+.context-menu .menu-azione-cella {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  padding: 0 3px;
+}
+.context-menu .menu-azione-cella:first-child { padding-left: 0; }
+.context-menu .menu-azione-cella:last-child { padding-right: 0; }
+.context-menu .menu-azione-cella + .menu-azione-cella::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 7px;
+  bottom: 7px;
+  width: 1px;
+  background: var(--border);
+  pointer-events: none;
+}
+
+.context-menu .menu-azione-rapida {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 4px;
+  margin: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-dim);
+  box-shadow: none;
+  cursor: pointer;
+  font-family: var(--font-sans);
+  line-height: 1.2;
+  text-align: center;
+}
+.context-menu .menu-azione-rapida:hover,
+.context-menu .menu-azione-rapida:focus-visible {
+  background: var(--sel);
+  border-color: transparent;
+  color: var(--fg);
+  box-shadow: none;
+}
+.context-menu .menu-azione-rapida:active { transform: none; }
+.context-menu .menu-azione-rapida .menu-azione-icona {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  stroke-width: 2;
+  color: currentColor;
+}
+.context-menu .menu-azione-rapida .menu-azione-etichetta {
+  display: block;
+  max-width: 100%;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.context-menu .menu-azione-rapida.danger { color: var(--danger); }
+.context-menu .menu-azione-rapida.danger:hover,
+.context-menu .menu-azione-rapida.danger:focus-visible {
+  background: var(--danger-bg, var(--sel));
+  color: var(--danger);
+}
+.context-menu .menu-azione-rapida[aria-disabled="true"] {
+  opacity: .5;
+  cursor: default;
+}
+.context-menu .menu-azione-rapida[aria-disabled="true"]:hover {
+  background: transparent;
+  color: var(--fg-dim);
 }
 
 .context-menu li:hover { background: var(--sel); }
@@ -3285,6 +3379,8 @@ tbody.selezione-celle td.cell-focus { outline: 2px solid var(--accent); outline-
   .menu-btn { padding: 8px 12px; }
   .node-label { padding: 9px 14px; }
   .context-menu li { padding: 11px 14px; }
+  .context-menu li.menu-azioni-rapide { padding: 2px 0; }
+  .context-menu .menu-azione-rapida { min-height: var(--touch-target-min, 44px); padding: 8px 4px; }
   .conn-tab { padding: 9px 12px; }
   .coll-tab { padding: 7px 10px; }
   .grid-select-col { width: 40px; }

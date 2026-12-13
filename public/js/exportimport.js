@@ -432,8 +432,8 @@ export function initExportImport() {
 // Voci di menu contestuale per un intero database (sidebar).
 export function dbExportImportMenuItems(db) {
   return [
-    { icona: 'upload', label: state.dbType === 'mongodb' ? 'Esporta o copia il database…' : 'Esporta database…', action: () => exportDatabase(db) },
-    { icona: 'download', label: 'Importa database…', action: openDbImportModal },
+    { icona: 'upload', label: state.dbType === 'mongodb' ? 'Esporta o copia…' : 'Esporta…', action: () => exportDatabase(db) },
+    { icona: 'download', label: 'Importa…', action: openDbImportModal },
   ];
 }
 
