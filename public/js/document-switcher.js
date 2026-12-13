@@ -6,6 +6,7 @@ import { $, showContextMenu, hideContextMenu, reorderById, refreshLucideIcons, t
 import { openConnModal } from './connection.js';
 import { closeDrawers } from './responsive.js';
 import { openNavigationSheet, closeNavigationSheet, renderDataEmpty, mountArcControls } from '../arc/ui.js';
+import { attaccaPuliziaRicerca } from './ricerca-clear.js';
 
 // Legge il registro esistente: selezione, chiusura e riordino conservano le stesse guardie.
 export function initDocumentSwitcher() {
@@ -23,6 +24,7 @@ export function initDocumentSwitcher() {
   document.body.append(panel);
   mountArcControls(panel);
   const search = $('#documents-search');
+  attaccaPuliziaRicerca(search, { label: 'Pulisci ricerca schede aperte', target: panel.querySelector('.documents-list') });
   const mq = window.matchMedia('(max-width: 900px)');
   let open = false;
   let listResize;

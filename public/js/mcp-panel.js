@@ -4,6 +4,7 @@ import { chiediConferma } from './conferma.js';
 import { closeDrawers } from './responsive.js';
 import { collegaSwipeTab } from './mobile-gestures.js';
 import { mountArcControls, renderDataEmpty, openNavigationSheet, closeNavigationSheet } from '../arc/ui.js';
+import { attaccaPuliziaRicerca } from './ricerca-clear.js';
 
 // La sezione conserva il workspace montato: tornare ai dati non perde editor o selezioni.
 const STATI = { running: 'In corso', pending: 'Conferma richiesta', confirmed: 'Conferma utilizzata', completed: 'Completata', rejected: 'Rifiutata', failed: 'Fallita', partial: 'Parzialmente applicata', rolled_back: 'Ripristinata dopo errore', expired: 'Scaduta', unknown: 'Esito non disponibile' };
@@ -109,6 +110,14 @@ export function initMcpPanel() {
     </div>`;
   area.appendChild(panel); paint();
   filterContent = q('#mcp-filter-content');
+  attaccaPuliziaRicerca(q('#mcp-filters input[name="search"]'), {
+    label: 'Pulisci ricerca attività MCP',
+    target: '#mcp-activity-list',
+    onClear: () => {
+      clearTimeout(filterTimer);
+      loadActivity(true);
+    },
+  });
   // Il drawer sposta gli stessi controlli fuori dal pannello, conservandone lo stato.
   for (const [event, handler] of [['click', onClick], ['input', onInput], ['change', onChange], ['submit', onSubmit]]) filterContent.addEventListener(event, e => { e.stopPropagation(); handler(e); });
   matchMedia('(max-width: 700px)').addEventListener('change', () => { if (filtersInSheet) closeNavigationSheet(true); filterContent.hidden = true; q('[data-action="toggle-filters"]').setAttribute('aria-expanded', 'false'); });

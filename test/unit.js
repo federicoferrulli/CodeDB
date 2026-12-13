@@ -38,6 +38,7 @@ console.log('--- Test Unitari CodeDB ---');
   await require('./unit-architettura-modulare');
   await require('./unit-creazione-collection');
   await require('./unit-conteggi-navigatore');
+  await require('./unit-ricerca-clear');
   await require('./unit-ssh-keys');
   await require('./unit-ssh-ppk');
   await require('./unit-ssh-kdf');

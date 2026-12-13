@@ -1,5 +1,6 @@
 {
   "checks": [
+    "Densità condivisa con i menu: connessioni 40px, schemi e tabelle 28px, nomi 13px regolari",
     "Cambio connessione immediato, indicatore continuo e contesto coerente",
     "Interruzioni, tastiera, ricerca, stato vuoto e menu azioni",
     "Cambi ripetuti con CPU rallentata e preferenza movimento ridotto",
@@ -8,10 +9,10 @@
   "motion": [
     {
       "animated": true,
-      "before": 166.046875,
-      "start": 166.296875,
-      "middle": 265.082763671875,
-      "end": 282.84375,
+      "before": 142,
+      "start": 142,
+      "middle": 213.1989288330078,
+      "end": 226,
       "keys": [
         "offset",
         "easing",

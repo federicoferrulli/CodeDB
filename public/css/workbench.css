@@ -159,8 +159,34 @@
 #db-tree .db > .node-label { font-weight: 400; }
 #db-tree .node-chevron { width: 12px; height: 12px; transition: transform 160ms var(--tab-ease); }
 #db-tree [aria-expanded="true"] > .node-chevron { transform: rotate(90deg); }
+#db-tree .node-label.is-loading > .node-chevron { display: none; }
+#db-tree .node-spinner {
+  flex: 0 0 auto;
+  width: 15px;
+  height: 15px;
+  border: 1.75px solid color-mix(in srgb, var(--text-secondary) 28%, transparent);
+  border-top-color: var(--text-secondary);
+  border-radius: 50%;
+  animation: btn-spin 0.65s linear infinite;
+}
 #db-tree .coll > .node-label > .icon-coll { width: 14px; height: 14px; }
 #db-tree .coll > .node-label.selected > .icon-coll { color: var(--accent-fg); }
+#db-tree .node-skeleton > .node-label { pointer-events: none; cursor: default; }
+#db-tree .node-skeleton > .node-label:hover { background: transparent; }
+#db-tree .node-skeleton-icon {
+  flex: 0 0 14px;
+  width: 14px;
+  height: 14px;
+  min-height: 14px;
+  border-radius: var(--radius-sm);
+}
+#db-tree .node-skeleton-bar {
+  flex: 0 1 auto;
+  height: 11px;
+  min-height: 11px;
+  max-width: calc(100% - 22px);
+  border-radius: var(--radius-full, 999px);
+}
 #db-tree .node-label .count { flex-shrink: 0; white-space: nowrap; font-variant-numeric: tabular-nums; font-size: var(--text-xs); }
 .navigator-selection { position: absolute; z-index: 0; list-style: none; pointer-events: none; border-radius: var(--radius-control); background: var(--accent-subtle); transform-origin: top left; }
 .navigator-selection::before { content: ''; position: absolute; inset: var(--space-sm) auto var(--space-sm) 0; width: 1px; background: var(--accent-fg); border-radius: var(--radius-sm); }
@@ -175,7 +201,10 @@
   #conn-tree .conn-item > .node-actions { top: 2px; }
   #conn-tree .conn-status { right: 52px; top: 14px; }
 }
-@media (prefers-reduced-motion: reduce) { #db-tree .node-chevron, .navigator-section-toggle svg { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  #db-tree .node-chevron, .navigator-section-toggle svg { transition: none; }
+  #db-tree .node-spinner { animation: none; opacity: 0.7; }
+}
 #navigator { display: contents; }
 .navigator-section-body { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow: hidden; }
 #navigator .sidebar-title { min-height: 32px; padding: 0 var(--space-md); margin: 0; gap: var(--space-2xs); text-transform: none; letter-spacing: 0; font-size: var(--text-sm); font-weight: 500; }

@@ -139,3 +139,10 @@ body { font-size: 13px; }
   height: 24px;
   border-radius: var(--radius-md);
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+    background: var(--skeleton-2);
+  }
+}

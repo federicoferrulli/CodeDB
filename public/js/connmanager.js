@@ -6,6 +6,7 @@ import { connectAndOpenTab, startEditConn, openConnModal } from './connection.js
 import { tabs, switchTab, activeTab } from './tabs.js';
 import { saveWorkspaceInputs } from './workspace.js';
 import { preparaTransizioneAlbero, animaSezioneNavigatore } from './navigator-motion.js';
+import { attaccaPuliziaRicerca } from './ricerca-clear.js';
 
 // Sidebar sinistra: elenco delle connessioni salvate, raggruppate per cartella
 // (campo `folder` in connections.ini). Il clic riprende una sessione già aperta.
@@ -113,10 +114,10 @@ function connItem(conn) {
 
 function renderConnTree() {
   const tree = $('#conn-tree');
-  const completaTransizione = preparaTransizioneAlbero(tree);
-  tree.innerHTML = '';
   const searchInput = $('#conn-search');
   const query = searchInput ? searchInput.value.trim().toLowerCase() : '';
+  const completaTransizione = preparaTransizioneAlbero(tree, query ? 'filtered' : 'all');
+  tree.innerHTML = '';
 
   const filteredConns = allConns.filter((conn) => {
     if (!query) return true;
@@ -229,6 +230,7 @@ export function initConnManager() {
   const searchInput = $('#conn-search');
   if (searchInput) {
     searchInput.addEventListener('input', () => renderConnTree());
+    attaccaPuliziaRicerca(searchInput, { label: 'Pulisci ricerca connessioni' });
   }
 
   const explorerKey = migraChiave('explorer-collapsed', 'gui-db:explorer-collapsed');

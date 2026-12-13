@@ -3,6 +3,7 @@ import { $, emit, esc, toast, positionFixedDropdown, isForActiveTab, lucideIconH
 import { openCollTab } from './colltabs.js';
 import { activeTab, allaChiusura } from './tabs.js';
 import { getCurrentUser } from './auth.js';
+import { attaccaEscapePulizia } from './ricerca-clear.js';
 // Le euristiche di analisi dello schema stanno in un modulo condiviso col
 // gateway MCP: erano due copie scritte a mano, e l'euristica PII era gia'
 // divergente fra le due (vedi la nota in testa a schema-analisi.js).
@@ -1320,7 +1321,14 @@ export function initGraph3d() {
     }
   };
 
-  if (searchInput) searchInput.addEventListener('input', eseguiRicerca);
+  if (searchInput) {
+    searchInput.addEventListener('input', eseguiRicerca);
+    attaccaEscapePulizia(searchInput, () => {
+      searchInput.value = '';
+      searchInput.focus();
+      eseguiRicerca();
+    });
+  }
   if (searchClear) {
     searchClear.addEventListener('click', () => {
       if (!searchInput) return;

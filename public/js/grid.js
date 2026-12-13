@@ -10,6 +10,7 @@ import { attachAutocomplete } from './autocomplete.js';
 import { applyCellSelection, clearCellSelection } from './cellselect.js';
 import { recordQuery, initQueryHistory } from './queryhistory.js';
 import { VINCOLO } from './fk-relazioni.js';
+import { attaccaEscapePulizia } from './ricerca-clear.js';
 import { relazioniPer, caricaRelazioni as caricaRelazioniCache, svuotaRelazioni } from './fk-cache.js';
 import { rendiCellaGeometrica, aperturaCella } from './cella-geometria.js';
 import { activeTab } from './tabs.js';
@@ -1572,15 +1573,17 @@ export function initGrid() {
   $('#sort-input')?.addEventListener('input', (e) => aggiornaPuliziaInput(e.currentTarget));
   aggiornaPuliziaInput($('#sort-input'));
   document.querySelectorAll('[data-clear-input]').forEach((button) => {
-    button.addEventListener('click', () => {
-      const input = document.getElementById(button.dataset.clearInput);
-      if (!input) return;
+    const input = document.getElementById(button.dataset.clearInput);
+    if (!input) return;
+    const pulisci = () => {
       input.value = '';
       input.dispatchEvent(new Event('input', { bubbles: true }));
       input.focus();
       state.skip = 0;
       runQuery();
-    });
+    };
+    button.addEventListener('click', pulisci);
+    attaccaEscapePulizia(input, pulisci);
   });
   applicaModoFiltro(modoFiltro());
 

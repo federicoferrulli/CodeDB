@@ -775,6 +775,14 @@ export function initAppSettingsPanel() {
     }
   });
   panel.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && e.target.id === 'app-settings-search' && e.target.value) {
+      e.preventDefault();
+      e.stopPropagation();
+      searchQuery = '';
+      renderSystemPane();
+      q('#app-settings-search')?.focus();
+      return;
+    }
     if (e.target.matches('[role="tab"]') && ['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) {
       e.preventDefault();
       const tabs = [...panel.querySelectorAll('.appset-tabs [role="tab"]')];

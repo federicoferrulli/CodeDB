@@ -8,6 +8,7 @@ import {
   $, emit, esc, showToast, showContextMenu, refreshLucideIcons, displayValueBreve,
   initToolbarDropdown, buildJsonNode, scaricaFile, notifica } from './utils.js';
 import { congelaContesto, contestoCorrente } from './coerenza-richieste.js';
+import { attaccaPuliziaRicerca } from './ricerca-clear.js';
 import {
   chiaveOggetto, leggiChiave, unisciSchema, collegamenti, disposizione, documentoVuoto,
   validaDocumento, riconcilia, VINCOLO, collegamentiCompressi,
@@ -1130,7 +1131,10 @@ export function initUml() {
   initToolbarDropdown('#uml-esporta-btn', '#uml-esporta-menu');
 
   const cerca = $('#uml-cerca');
-  cerca?.addEventListener('input', () => { V.filtroCatalogo = cerca.value; aggiornaCatalogo(); });
+  if (cerca) {
+    cerca.addEventListener('input', () => { V.filtroCatalogo = cerca.value; aggiornaCatalogo(); });
+    attaccaPuliziaRicerca(cerca, { label: 'Pulisci ricerca tabelle e campi', target: '#uml-catalogo-lista' });
+  }
 
   const lista = $('#uml-catalogo-lista');
   lista?.addEventListener('click', (e) => {

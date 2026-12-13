@@ -3,7 +3,7 @@
 import { state } from './state.js';
 import { activeTab } from './tabs.js';
 import { $, dbTypeIcon, esc, refreshLucideIcons } from './utils.js';
-import { renderDbTree, refreshDbTree } from './dbtree.js';
+import { renderDbTree, refreshDbTree, azzeraRicercaDb } from './dbtree.js';
 import {
   renderGrid, runQuery, applyDbTypeToWorkspace, applyQueryPlaceholders,
   leggiStatoFiltro, applicaStatoFiltro,
@@ -57,9 +57,11 @@ export function renderWorkspace() {
   const navigator = $('#navigator');
   const navigatorTab = connected ? tab.id : '';
   // Una nuova connessione riparte dalla fine della lista; i ri-render della stessa rispettano il trascinamento.
-  if (navigator.dataset.connectionTab !== navigatorTab) {
+  const connessioneCambiata = navigator.dataset.connectionTab !== navigatorTab;
+  if (connessioneCambiata) {
     navigator.style.removeProperty('--connections-height');
     navigator.dataset.connectionTab = navigatorTab;
+    azzeraRicercaDb();
   }
   aggiornaConnessioneAttiva();
 
@@ -97,7 +99,11 @@ export function renderWorkspace() {
     return;
   }
 
-  renderDbTree(state.databases);
+  // Se la connessione non è cambiata e c'è una ricerca attiva su `#db-search`,
+  // non sovrascriviamo i risultati filtrati con l'elenco completo.
+  if (connessioneCambiata || !$('#db-search')?.value.trim()) {
+    renderDbTree(state.databases);
+  }
   // Lo schema è cambiato mentre il tab era in background: ricarica il tree.
   if (state.schemaDirty) {
     state.schemaDirty = false;

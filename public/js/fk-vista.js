@@ -46,6 +46,7 @@ import { onTabChange, switchTab, tabs } from './tabs.js';
 // La ricerca nell'elenco dei candidati è la stessa del filtro rapido della
 // griglia: una parola cercata in tutte le colonne (vedi filtro-rapido.js).
 import { filtroRapido } from './filtro-rapido.js';
+import { attaccaPuliziaRicerca, sincronizzaPuliziaRicerca } from './ricerca-clear.js';
 import {
   bersaglioRelazione, notaOrigine, scegliEtichetta, etichettaRiga,
   testoValore, stessoValore, VINCOLO,
@@ -145,6 +146,7 @@ export function apriPannelloFk({
   origine.classList.toggle('ipotesi', relazione.origine !== VINCOLO);
 
   $('#fk-cerca').value = '';
+  sincronizzaPuliziaRicerca($('#fk-cerca'));
   $('#fk-usa').disabled = true;
   $('#fk-elenco-nota').classList.add('hidden');
   $('#fk-riga').innerHTML = '<p class="fk-vuoto">Carico…</p>';
@@ -773,7 +775,8 @@ export function initFkVista() {
 
   $('#fk-close').addEventListener('click', chiudiPannelloFk);
 
-  $('#fk-cerca').addEventListener('input', (e) => {
+  const fkCerca = $('#fk-cerca');
+  fkCerca.addEventListener('input', (e) => {
     const c = apertura;
     if (!c) return;
     const testo = e.target.value.trim();
@@ -781,6 +784,15 @@ export function initFkVista() {
     ricercaTimer = setTimeout(() => {
       if (apertaEViva(c)) caricaElenco(c, testo);
     }, ATTESA_RICERCA_MS);
+  });
+  attaccaPuliziaRicerca(fkCerca, {
+    label: 'Pulisci ricerca tabella',
+    target: '#fk-elenco',
+    onClear: () => {
+      clearTimeout(ricercaTimer);
+      const c = apertura;
+      if (c && apertaEViva(c)) caricaElenco(c, '');
+    },
   });
 
   // Scorrimento continuo dell'elenco: arrivati vicino al fondo si chiede la

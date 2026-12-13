@@ -8,6 +8,7 @@ import { preparaTransizioneTab } from './tab-motion.js';
 import { socket } from './socket.js';
 import { refreshDbTree } from './dbtree.js';
 import { segnaTraguardo } from './onboarding-stato.js';
+import { attaccaPuliziaRicerca, sincronizzaPuliziaRicerca } from './ricerca-clear.js';
 
 let currentTabMode = 'new'; // 'new' | 'catalog'
 const ripristini = new Map();
@@ -85,7 +86,9 @@ export function initBackupManager() {
   }
 
   $('#backup-db').addEventListener('change', () => caricaCollezioniBackup());
-  $('#backup-scope-search').addEventListener('input', filtraCollezioniBackup);
+  const scopeSearch = $('#backup-scope-search');
+  scopeSearch.addEventListener('input', filtraCollezioniBackup);
+  attaccaPuliziaRicerca(scopeSearch, { label: 'Pulisci ricerca tabelle o collezioni', target: '#backup-scope-list' });
   $('#backup-scope-retry').addEventListener('click', () => caricaCollezioniBackup());
   $('#backup-scope-list').addEventListener('change', e => {
     if (!e.target.matches('input[type="checkbox"]')) return;
@@ -126,7 +129,10 @@ export function initBackupManager() {
   }
 
   const filtro = $('#backup-catalog-filter');
-  if (filtro) filtro.addEventListener('input', () => renderCatalogo());
+  if (filtro) {
+    filtro.addEventListener('input', () => renderCatalogo());
+    attaccaPuliziaRicerca(filtro, { label: 'Pulisci filtro catalogo backup', target: '#backup-catalog-list' });
+  }
 
   // Avanzamento del ripristino. L'evento porta il tabId della sessione che sta
   // ripristinando: i push di un altro tab non devono scrivere in questo pannello,
@@ -435,6 +441,7 @@ async function caricaCollezioniBackup() {
   $('#backup-scope-list').replaceChildren();
   $('#backup-scope-search').value = '';
   $('#backup-scope-search').disabled = true;
+  sincronizzaPuliziaRicerca($('#backup-scope-search'));
   $('#backup-scope-retry').classList.add('hidden');
   const status = $('#backup-scope-status');
   status.textContent = !tab?.dbType || !db ? 'Scegli prima un database.' : 'Caricamento delle tabelle e collezioni…';
@@ -447,6 +454,7 @@ async function caricaCollezioniBackup() {
     mountArcControls($('#backup-scope-list'));
     elencoCaricato = true;
     $('#backup-scope-search').disabled = !nomi.length;
+    sincronizzaPuliziaRicerca($('#backup-scope-search'));
     filtraCollezioniBackup();
   } catch (err) {
     if (richiesta !== richiestaCollezioni) return;
@@ -617,7 +625,7 @@ function renderCatalogo() {
 
   if (!visibili.length) {
     container.innerHTML = '';
-    renderDataEmpty(container, { kind: 'search', title: 'Nessuna copia corrispondente', description: `Nessun gruppo corrisponde a “${q}”.`, actionLabel: 'Azzera filtro', onAction: () => { campoFiltro.value = ''; renderCatalogo(); campoFiltro.focus(); } });
+    renderDataEmpty(container, { kind: 'search', title: 'Nessuna copia corrispondente', description: `Nessun gruppo corrisponde a “${q}”.`, actionLabel: 'Azzera filtro', onAction: () => { campoFiltro.value = ''; sincronizzaPuliziaRicerca(campoFiltro); renderCatalogo(); campoFiltro.focus(); } });
     return;
   }
 

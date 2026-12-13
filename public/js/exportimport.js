@@ -8,6 +8,7 @@ import { collWord, refreshDbTree } from './dbtree.js';
 import { tabs } from './tabs.js';
 import { socket } from './socket.js';
 import { descriviEsitoImport } from './import-status.js';
+import { attaccaPuliziaRicerca, sincronizzaPuliziaRicerca } from './ricerca-clear.js';
 import { preparaImportCsv } from './csv.js';
 import { importaBlocco } from './import-batch.js';
 import { leggiJsonEsatto } from './insert-json.mjs';
@@ -254,7 +255,9 @@ export function initExportImport() {
     exportWizard = null;
     closeModal('#dbexport-overlay');
   });
-  $('#dbexport-cerca').addEventListener('input', disegnaAlberoExport);
+  const dbexportCerca = $('#dbexport-cerca');
+  dbexportCerca.addEventListener('input', disegnaAlberoExport);
+  attaccaPuliziaRicerca(dbexportCerca, { label: 'Pulisci ricerca oggetti', target: '#dbexport-albero' });
   $('#dbexport-formato').addEventListener('change', () => {
     if ($('#dbexport-formato').value === 'mongo-diretto') aggiornaConnessioniExport();
     aggiornaOpzioniScriptExport();
@@ -667,6 +670,7 @@ export async function exportDatabase(db, selectedCollection = null) {
     $(`#dbexport-script-${campo}`).replaceChildren(...Object.entries(valori).map(([valore, testo]) => new Option(testo, valore)));
   }
   $('#dbexport-cerca').value = '';
+  sincronizzaPuliziaRicerca($('#dbexport-cerca'));
   showError('#dbexport-error', '');
   applicaModalitaExport('struttura-e-dati');
   if (selectedCollection) {
