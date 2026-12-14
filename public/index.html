@@ -475,15 +475,13 @@
   <!-- ===================== Layout principale ===================== -->
   <div id="app">
     <header class="header">
-      <button type="button" id="menu-conns-btn" class="menu-btn" title="Nascondi pannello sinistro"
+      <button type="button" id="menu-conns-btn" class="menu-btn" title="Nascondi pannello sinistro (Ctrl+B)"
         aria-label="Nascondi pannello sinistro" aria-controls="navigator" aria-expanded="true">
         <svg class="panel-toggle-icon" viewBox="0 0 28 24" fill="none" aria-hidden="true">
           <rect class="panel-toggle-frame" x="2" y="3" width="24" height="18" rx="4" />
           <rect class="panel-toggle-pane" x="5" y="6" width="6" height="12" rx="1.5" />
           <path class="panel-toggle-arrow" d="m18 9-3 3 3 3" />
         </svg>
-        <span class="menu-conns-label" aria-hidden="true"><span>Nascondi pannello</span><span>Mostra pannello</span></span>
-        <kbd aria-hidden="true"></kbd>
       </button>
       <button id="menu-dbs-btn" class="menu-btn hidden" title="Database del tab attivo"
         aria-label="Database del tab attivo"><i data-lucide="database"></i></button>
@@ -679,7 +677,7 @@
             <div class="tabs-row">
               <div id="coll-tab-bar" class="coll-tab-bar hidden"></div>
               <div class="workspace-head">
-                <button type="button" id="workspace-split-btn" class="ghost" title="Affianca un documento da qualsiasi connessione" aria-label="Affianca un documento"><i data-lucide="columns-2"></i><span>Affianca</span></button>
+                <button type="button" id="workspace-split-btn" class="ghost" title="Affianca un documento da qualsiasi connessione" aria-label="Affianca un documento"><i data-lucide="columns-2" aria-hidden="true"></i></button>
                 <button type="button" id="workspace-active-pane-btn" class="ghost pane-active-jump" title="Raggiungi il pannello attivo" aria-label="Raggiungi il pannello attivo"><i data-lucide="locate-fixed"></i></button>
                 <div class="view-tabs">
                   <!-- Visibile solo con la Split-View aperta (applyViewTabsFor):

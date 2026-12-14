@@ -67,7 +67,6 @@ function syncDrawers() {
   const button = $('#menu-conns-btn');
   const action = collapsed ? 'Mostra pannello' : 'Nascondi pannello';
   const shortcut = etichettaCombo(mappaAttiva().sidebarConnessioni);
-  button.querySelector('kbd').textContent = shortcut;
   const label = mq.matches ? 'Connessioni salvate' : `${action} sinistro`;
   button.title = `${label}${shortcut ? ` (${shortcut})` : ''}`;
   button.setAttribute('aria-label', label);
