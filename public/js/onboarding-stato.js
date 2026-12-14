@@ -61,6 +61,14 @@ export const TRAGUARDI = [
  */
 export const NOVITA = [
   {
+    versione: '0.4.0-beta.1',
+    punti: [
+      "Menu contestuali database e collection/tabella con barra azioni rapide: le operazioni più frequenti (Query, UML, Nuova collection/tabella e Aggiorna sul database; Dati, Affianca, Dettagli e UML su collection/tabella, con adattamento automatico a 3 card su mobile) sono raccolte in una barra superiore compatta a icone Lucide con divisori verticali, micro-etichette, tooltip completi e navigazione da tastiera 2D (←/→ nella barra, ↑/↓ tra barra e lista).",
+      "Menu Strumenti strutturato: riorganizzato in 4 sezioni con intestazioni, icone Lucide su trigger e voci, badge dinamico dello stato MCP, indicatore reale di Salute Connessioni, scorciatoia Ctrl+, funzionante, versione reale in Informazioni ed evidenziazione da tastiera su desktop e mobile.",
+      "Header e barra workspace più essenziali: i pulsanti Affianca e Nascondi/Mostra pannello sinistro sono ora controlli compatti solo-icona con etichetta dinamica e scorciatoia aggiornata nel tooltip.",
+    ],
+  },
+  {
     versione: '0.3.1-beta.1',
     punti: [
       "Menu contestuali database e collection/tabella con barra azioni rapide: le operazioni più frequenti (Query, UML, Nuova collection/tabella e Aggiorna sul database; Dati, Affianca, Dettagli e UML su collection/tabella, con adattamento automatico a 3 card su mobile) sono raccolte in una barra superiore compatta a icone Lucide con divisori verticali, micro-etichette, tooltip completi e navigazione da tastiera 2D (←/→ nella barra, ↑/↓ tra barra e lista); le voci sottostanti sono state snellite e il supporto è generico e riutilizzabile in showContextMenu.",
