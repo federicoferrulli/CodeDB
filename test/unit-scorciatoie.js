@@ -96,7 +96,7 @@ module.exports = (async () => {
 
   /* ------------------ Le tre scorciatoie globali dell'app ----------------- */
 
-  for (const [id, combo] of [['sidebarConnessioni', 'ctrl+b'], ['chiudiScheda', 'ctrl+w'], ['paletteComandi', 'ctrl+p']]) {
+  for (const [id, combo] of [['sidebarConnessioni', 'ctrl+b'], ['chiudiScheda', 'ctrl+w'], ['paletteComandi', 'ctrl+p'], ['apriImpostazioni', 'ctrl+,']]) {
     const voce = m.CATALOGO.find((a) => a.id === id);
     assert.ok(voce, `il catalogo contiene "${id}"`);
     assert.strictEqual(m.etichettaCombo(m.normalizzaCombo(voce.predefinito)).toLowerCase(), combo,
@@ -106,7 +106,7 @@ module.exports = (async () => {
   }
   // Nessuna collisione con le azioni JSON: Ctrl+Shift+F/M restano loro.
   assert.notStrictEqual(m.azioneDiEvento(evento('f', { ctrlKey: true, shiftKey: true }), base.mappa), 'chiudiScheda');
-  console.log('  ✓ scorciatoie globali: Ctrl+B / Ctrl+W / Ctrl+P nel catalogo, senza collisioni');
+  console.log('  ✓ scorciatoie globali: Ctrl+B / Ctrl+W / Ctrl+P / Ctrl+, nel catalogo, senza collisioni');
 
   for (const [id, shiftKey] of [['tabellaSuccessiva', false], ['databaseSuccessivo', true]]) {
     const tasti = evento('Tab', { ctrlKey: true, shiftKey });

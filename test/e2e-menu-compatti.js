@@ -49,10 +49,10 @@ const { startTestServer } = require('./e2e-harness');
       await page.evaluate(() => document.getElementById('sidebar').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 112, clientY: 92 })));
       await context.waitFor({ state: 'visible' });
     };
-    const rows = async (locator, height) => {
+    const rows = async (locator, height, weight = '400') => {
       const sizes = await locator.evaluateAll(nodes => nodes.map(el => ({ height: el.getBoundingClientRect().height, size: getComputedStyle(el).fontSize, weight: getComputedStyle(el).fontWeight })));
       assert(sizes.length > 0);
-      assert(sizes.every(s => s.height >= height && s.height < height + 1 && s.size === '13px' && s.weight === '400'), JSON.stringify(sizes));
+      assert(sizes.every(s => s.height >= height && s.height < height + 1 && s.size === '13px' && s.weight === weight), JSON.stringify(sizes));
     };
     const fits = async locator => {
       const bounds = await locator.evaluate(el => {
@@ -111,7 +111,7 @@ const { startTestServer } = require('./e2e-harness');
     await page.keyboard.press('Enter');
     const settings = page.locator('[role="menu"][data-state="open"]');
     await settings.waitFor({ state: 'visible' });
-    await rows(settings.getByRole('menuitem'), 28);
+    await rows(settings.getByRole('menuitem'), 30, '500');
     await fits(settings);
     await settings.screenshot({ path: `${dir}/strumenti-scuro.png` });
     await settings.getByRole('menuitem', { name: 'Impostazioni', exact: true }).click();
@@ -148,7 +148,7 @@ const { startTestServer } = require('./e2e-harness');
     await page.locator('#mobile-nav-conns').click();
     await page.locator('#conn-settings-btn').click();
     await settings.waitFor({ state: 'visible' });
-    await rows(settings.getByRole('menuitem'), 44);
+    await rows(settings.getByRole('menuitem'), 44, '500');
     await fits(settings);
     await settings.screenshot({ path: `${dir}/strumenti-mobile-chiaro.png` });
     await page.keyboard.press('Escape');

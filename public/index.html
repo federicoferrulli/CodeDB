@@ -475,15 +475,13 @@
   <!-- ===================== Layout principale ===================== -->
   <div id="app">
     <header class="header">
-      <button type="button" id="menu-conns-btn" class="menu-btn" title="Nascondi pannello sinistro"
+      <button type="button" id="menu-conns-btn" class="menu-btn" title="Nascondi pannello sinistro (Ctrl+B)"
         aria-label="Nascondi pannello sinistro" aria-controls="navigator" aria-expanded="true">
         <svg class="panel-toggle-icon" viewBox="0 0 28 24" fill="none" aria-hidden="true">
           <rect class="panel-toggle-frame" x="2" y="3" width="24" height="18" rx="4" />
           <rect class="panel-toggle-pane" x="5" y="6" width="6" height="12" rx="1.5" />
           <path class="panel-toggle-arrow" d="m18 9-3 3 3 3" />
         </svg>
-        <span class="menu-conns-label" aria-hidden="true"><span>Nascondi pannello</span><span>Mostra pannello</span></span>
-        <kbd aria-hidden="true"></kbd>
       </button>
       <button id="menu-dbs-btn" class="menu-btn hidden" title="Database del tab attivo"
         aria-label="Database del tab attivo"><i data-lucide="database"></i></button>
@@ -553,7 +551,7 @@
         </div>
       </aside>
       <div id="navigator-tools">
-        <button type="button" id="conn-settings-btn" aria-haspopup="true" aria-expanded="false"><i data-lucide="settings"></i>Strumenti</button>
+        <button type="button" id="conn-settings-btn" aria-haspopup="true" aria-expanded="false"><i data-lucide="wrench"></i>Strumenti</button>
       </div>
       </div>
       <div class="resizer" data-resize="conn-sidebar"></div>
@@ -565,16 +563,15 @@
         <button id="conn-import-btn" class="menu-item" type="button"><i data-lucide="upload"></i> Importa connessioni</button>
       </div>
       <div id="settings-menu" class="hidden">
-        <button id="btn-backup-manager" class="menu-item" type="button" title="Gestione Backup & Ripristino">
-          <i data-lucide="archive"></i> Backup &amp; Restore
-        </button>
+        <div class="menu-section-label">Strumenti &amp; Integrazioni</div>
         <button id="btn-mcp" class="menu-item" type="button" title="Attività, accessi e impostazioni del gateway MCP">
-          <i data-lucide="plug-zap"></i> MCP
+          <i data-lucide="cpu"></i> Server MCP
         </button>
-        <button id="btn-audit-log" class="menu-item" type="button"
-          title="Storico delle azioni critiche/di scrittura">
-          <i data-lucide="history"></i> Storico Azioni
+        <button id="btn-backup-manager" class="menu-item" type="button" title="Gestione Backup &amp; Ripristino">
+          <i data-lucide="database-backup"></i> Backup &amp; Restore
         </button>
+        <div class="menu-divider"></div>
+        <div class="menu-section-label">Monitoraggio &amp; Diagnostica</div>
         <button id="btn-health" class="menu-item" type="button"
           title="Stato di salute delle connessioni attive">
           <i data-lucide="activity"></i> Salute Connessioni
@@ -583,9 +580,14 @@
              connessioni di CodeDB, qui TUTTE quelle del server di database. -->
         <button id="btn-sessions" class="menu-item" type="button"
           title="Sessioni e query in corso sul server di database">
-          <i data-lucide="gauge"></i> Sessioni &amp; Query
+          <i data-lucide="terminal"></i> Sessioni &amp; Query
+        </button>
+        <button id="btn-audit-log" class="menu-item" type="button"
+          title="Storico delle azioni critiche/di scrittura">
+          <i data-lucide="history"></i> Storico Azioni
         </button>
         <div class="menu-divider"></div>
+        <div class="menu-section-label">Sicurezza &amp; Sistema</div>
         <button id="btn-admin-rbac" class="menu-item hidden" type="button"
           title="Gestione sottoutenti, permessi e API key">
           <i data-lucide="shield-check"></i> Utenti &amp; Permessi
@@ -594,24 +596,13 @@
           title="Cambia la passphrase che protegge i segreti salvati">
           <i data-lucide="key-round"></i> Cambia Passphrase
         </button>
-        <button id="btn-app-settings" class="menu-item" type="button"
+        <button id="btn-app-settings" class="menu-item" type="button" data-kbd="Ctrl+,"
           title="Preferenze e impostazioni dell’applicazione">
-          <i data-lucide="sliders-horizontal"></i> Impostazioni
+          <i data-lucide="settings"></i> Impostazioni
         </button>
         <button id="btn-scorciatoie" class="menu-item hidden" type="button"
           title="Vedi e rimappa le scorciatoie da tastiera (valgono per tutto il tenant)">
           <i data-lucide="keyboard"></i> Scorciatoie da tastiera
-        </button>
-        <div class="menu-divider"></div>
-        <button id="btn-onboarding" class="menu-item" type="button"
-          title="Guida introduttiva: giro guidato e primi passi">
-          <i data-lucide="life-buoy"></i> Guida Introduttiva
-        </button>
-        <!-- Solo nell'app desktop: `about.js` la mostra se il server risponde
-             che c'è un'installazione Electron da aggiornare. -->
-        <button id="btn-updates" class="menu-item hidden" type="button"
-          title="Verifica se è disponibile una nuova versione di CodeDB">
-          <i data-lucide="download-cloud"></i> Controlla Aggiornamenti
         </button>
         <button id="btn-theme" class="menu-item hidden" type="button"
           title="Tema chiaro, scuro o personalizzato">
@@ -621,11 +612,23 @@
           title="Attiva o disattiva il feedback aptico, rispettando le preferenze Android">
           <i data-lucide="vibrate"></i> <span>Feedback aptico: di sistema</span>
         </button>
+        <div class="menu-divider"></div>
+        <div class="menu-section-label">Supporto</div>
+        <button id="btn-onboarding" class="menu-item" type="button"
+          title="Guida introduttiva: giro guidato e primi passi">
+          <i data-lucide="book-open"></i> Guida Introduttiva
+        </button>
+        <!-- Solo nell'app desktop: `about.js` la mostra se il server risponde
+             che c'è un'installazione Electron da aggiornare. -->
+        <button id="btn-updates" class="menu-item hidden" type="button"
+          title="Verifica se è disponibile una nuova versione di CodeDB">
+          <i data-lucide="download-cloud"></i> Controlla Aggiornamenti
+        </button>
         <button id="btn-about" class="menu-item" type="button"
           title="Versione, licenza AGPL-3.0 e manleva">
-          <i data-lucide="scale"></i> Informazioni &amp; Licenza
+          <i data-lucide="info"></i> Informazioni
         </button>
-        <button id="btn-logout" class="menu-item hidden" type="button"
+        <button id="btn-logout" class="menu-item hidden" type="button" data-destructive="true"
           title="Chiude la sessione dell'utente corrente">
           <i data-lucide="log-out"></i> Esci
         </button>
@@ -674,7 +677,7 @@
             <div class="tabs-row">
               <div id="coll-tab-bar" class="coll-tab-bar hidden"></div>
               <div class="workspace-head">
-                <button type="button" id="workspace-split-btn" class="ghost" title="Affianca un documento da qualsiasi connessione" aria-label="Affianca un documento"><i data-lucide="columns-2"></i><span>Affianca</span></button>
+                <button type="button" id="workspace-split-btn" class="ghost" title="Affianca un documento da qualsiasi connessione" aria-label="Affianca un documento"><i data-lucide="columns-2" aria-hidden="true"></i></button>
                 <button type="button" id="workspace-active-pane-btn" class="ghost pane-active-jump" title="Raggiungi il pannello attivo" aria-label="Raggiungi il pannello attivo"><i data-lucide="locate-fixed"></i></button>
                 <div class="view-tabs">
                   <!-- Visibile solo con la Split-View aperta (applyViewTabsFor):

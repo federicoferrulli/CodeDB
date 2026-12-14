@@ -2,13 +2,40 @@
 
 import { $, emit, esc, openModal, closeModal, dbTypeIcon, iniziaCaricamento, lucideIconHtml as ICO, refreshLucideIcons } from './utils.js';
 import { closeNavigationSheet, renderDataEmpty } from '../arc/ui.js';
+import { tabs } from './tabs.js';
 
 let autoTimer = null;
 let richiesta = null;
+let sondaggioMenu = null;
 let apertura = 0;
 const REFRESH_MS = 4000;
 const ridotto = window.matchMedia('(prefers-reduced-motion: reduce)');
 const visibile = () => !$('#modal-health').classList.contains('hidden');
+
+function aggiornaIndicatoreMenuSalute(connections) {
+  const btn = $('#btn-health');
+  if (!btn) return;
+  if (!Array.isArray(connections) || !connections.length) {
+    delete btn.dataset.dotTone;
+    return;
+  }
+  const errore = connections.some(c => c.status !== 'ok' || (c.ssh?.active && !c.ssh.alive));
+  const lenta = connections.some(c => c.latencyMs >= 200);
+  const coda = connections.some(c => c.pool?.waiting > 0);
+  btn.dataset.dotTone = errore ? 'danger' : (lenta || coda) ? 'warn' : 'ok';
+}
+
+function sondaSaluteMenu() {
+  if (!tabs.list.some(t => t.state.connected)) {
+    aggiornaIndicatoreMenuSalute([]);
+    return;
+  }
+  if (sondaggioMenu) return;
+  sondaggioMenu = emit('health:connections', {})
+    .then(res => aggiornaIndicatoreMenuSalute(res?.connections || []))
+    .catch(() => {})
+    .finally(() => { sondaggioMenu = null; });
+}
 
 export function initHealth() {
   $('#btn-health')?.addEventListener('click', () => {
@@ -17,6 +44,7 @@ export function initHealth() {
     openModal('#modal-health');
     fetchHealth();
   });
+  document.addEventListener('codedb:settings-menu-open', sondaSaluteMenu);
   $('#btn-close-health-modal')?.addEventListener('click', () => {
     stopAuto();
     closeModal('#modal-health');
@@ -130,6 +158,7 @@ function anima(el, nuova, ordine = 0) {
 }
 
 function render(connections) {
+  aggiornaIndicatoreMenuSalute(connections);
   const container = $('#health-list');
   if (!connections.length) {
     impostaEsito('unplug', 'Nessuna connessione aperta');

@@ -50,7 +50,7 @@ async function main() {
     // 1. Verifica menu Strumenti unificato (niente voci separate Tema / Scorciatoie / Feedback aptico)
     await page.locator('#conn-settings-btn').click();
     const menuItems = await page.locator('[role="menuitem"]').allInnerTexts();
-    assert(menuItems.some(t => t.trim() === 'Impostazioni'), 'La voce Impostazioni deve comparire nel menu Strumenti');
+    assert(menuItems.some(t => t.trim().startsWith('Impostazioni')), 'La voce Impostazioni deve comparire nel menu Strumenti');
     assert(!menuItems.some(t => t.trim() === 'Tema'), 'Tema non deve più essere separato nel menu Strumenti');
     assert(!menuItems.some(t => t.trim() === 'Scorciatoie da tastiera'), 'Scorciatoie non deve più essere separato nel menu Strumenti');
     await page.getByRole('menuitem', { name: 'Impostazioni', exact: true }).click();
@@ -138,7 +138,7 @@ async function main() {
 
     // 7. Mutua esclusione con pannello MCP + chiusura pulita
     await page.locator('#conn-settings-btn').click();
-    await page.getByRole('menuitem', { name: 'MCP', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Server MCP', exact: true }).click();
     await page.locator('#mcp-panel').waitFor({ state: 'visible' });
     assert.equal(await page.locator('#app-settings-panel').isVisible(), false);
     await page.locator('#mcp-panel [data-action="close"]').click();
