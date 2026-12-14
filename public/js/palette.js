@@ -31,7 +31,7 @@ import { preparaTransizioneTab, fermaTransizioniTab } from './tab-motion.js';
 import { preparaTransizioneAlbero, fermaTransizioniAlbero } from './navigator-motion.js';
 
 /** Le azioni che QUESTO modulo esegue globalmente. */
-const GLOBALI = new Set(['sidebarConnessioni', 'chiudiScheda', 'paletteComandi', 'tabellaSuccessiva', 'databaseSuccessivo']);
+const GLOBALI = new Set(['sidebarConnessioni', 'chiudiScheda', 'paletteComandi', 'tabellaSuccessiva', 'databaseSuccessivo', 'apriImpostazioni']);
 
 /* Le tabelle di TUTTI i database del tab, non dei primi dodici: una palette che
  * cerca in mezzo elenco è peggio di una che dichiara di non cercare. Ciò che
@@ -546,16 +546,22 @@ export function initPalette() {
   if (inizializzato) return;
   inizializzato = true;
   const pulsante = document.getElementById('command-palette-open');
-  if (pulsante) {
-    pulsante.addEventListener('click', apriPalette);
-    const aggiornaRichiamo = () => {
+  const btnImpostazioni = document.getElementById('btn-app-settings');
+  const aggiornaRichiami = () => {
+    if (pulsante) {
       const richiamo = etichettaCombo(mappaAttiva().paletteComandi);
       pulsante.querySelector('kbd').textContent = richiamo;
       pulsante.title = `Cerca tabelle e comandi (${richiamo})`;
-    };
-    aggiornaRichiamo();
-    document.addEventListener('codedb:scorciatoie', aggiornaRichiamo);
-  }
+    }
+    if (btnImpostazioni) {
+      const richiamoImp = etichettaCombo(mappaAttiva().apriImpostazioni);
+      if (richiamoImp) btnImpostazioni.dataset.kbd = richiamoImp;
+      else delete btnImpostazioni.dataset.kbd;
+    }
+  };
+  if (pulsante) pulsante.addEventListener('click', apriPalette);
+  aggiornaRichiami();
+  document.addEventListener('codedb:scorciatoie', aggiornaRichiami);
 
   document.addEventListener('keydown', (e) => {
     if (e.defaultPrevented || e.isComposing || document.querySelector('.scorciatoie-riga.attiva')) return;
@@ -571,5 +577,6 @@ export function initPalette() {
     else if (id === 'paletteComandi') apriPalette();
     else if (id === 'tabellaSuccessiva') tabellaSuccessiva();
     else if (id === 'databaseSuccessivo') databaseSuccessivo();
+    else if (id === 'apriImpostazioni') btnImpostazioni?.click();
   }, true);
 }

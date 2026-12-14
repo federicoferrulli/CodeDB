@@ -65,7 +65,7 @@ async function main() {
     if (await page.getByRole('button', { name: 'Nascondi i primi passi' }).isVisible()) await page.getByRole('button', { name: 'Nascondi i primi passi' }).click();
     await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
     await page.locator('#conn-settings-btn').click();
-    await page.getByRole('menuitem', { name: 'MCP', exact: true }).click();
+    await page.getByRole('menuitem', { name: 'Server MCP', exact: true }).click();
     await page.locator('#mcp-panel').waitFor({ state: 'visible' });
     await page.locator('.mcp-session strong').filter({ hasText: 'Verifica interfaccia MCP' }).waitFor();
     console.log('OK: apertura e sessione reale.');

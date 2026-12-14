@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 
 /* ---------------------------------------------------------------------------
  * Scorciatoie da tastiera â€” modulo FOGLIA e puro.
@@ -66,6 +66,12 @@ export const CATALOGO = [
     predefinito: 'Ctrl+P',
   },
   {
+    id: 'apriImpostazioni',
+    etichetta: 'Apri le impostazioni',
+    descrizione: 'Apre il pannello Preferenze e Impostazioni dell’applicazione (Ctrl+, di default).',
+    predefinito: 'Ctrl+,',
+  },
+  {
     id: 'minificaJson',
     etichetta: 'Minifica il documento JSON',
     descrizione: 'Lo stesso documento su una riga sola (Ctrl+Shift+M di default).',
@@ -86,6 +92,7 @@ function normalizzaTasto(tasto) {
     arrowup: 'arrowup', arrowdown: 'arrowdown', arrowleft: 'arrowleft', arrowright: 'arrowright',
     delete: 'delete', backspace: 'backspace', home: 'home', end: 'end',
     pageup: 'pageup', pagedown: 'pagedown',
+    ',': ',', comma: ',', '.': '.', period: '.',
   };
   if (noti[t] !== undefined) return noti[t];
   if (/^[a-z]$/.test(t)) return t;

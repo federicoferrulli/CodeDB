@@ -77,7 +77,7 @@ const mutant = process.env.DRAWER_CLICK_MUTANT;
         if (mutant === 'menu') assertTocchi(results);
         assert.equal(await page.getByRole('menuitem', { name: 'Esporta connessioni', exact: true }).count(), 0, 'Esporta connessioni non deve più stare in Strumenti');
         assert.equal(await page.getByRole('menuitem', { name: 'Importa connessioni', exact: true }).count(), 0, 'Importa connessioni non deve più stare in Strumenti');
-        await page.getByRole('menuitem', { name: 'Informazioni & Licenza', exact: true }).tap();
+        await page.getByRole('menuitem', { name: 'Informazioni', exact: true }).tap();
         await page.locator('#about-overlay .arc-dialog-sheet').waitFor();
         await page.locator('#about-overlay .arc-dialog-sheet').getByRole('button', { name: 'Chiudi finestra', exact: true }).tap();
         await page.locator('#about-overlay .arc-dialog-sheet').waitFor({ state: 'detached' });

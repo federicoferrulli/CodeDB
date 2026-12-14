@@ -59,7 +59,7 @@ button:disabled, button[aria-disabled="true"] { cursor: not-allowed; opacity: .5
 input, select, textarea { border-radius: var(--radius-control); }
 input::placeholder, textarea::placeholder { color: var(--text-muted); opacity: 1; }
 input:focus, select:focus, textarea:focus { box-shadow: none !important; }
-:is(button, a, input, select, textarea, [tabindex]):focus-visible {
+:is(button, a, input, select, textarea, [tabindex]):not([data-radix-collection-item]):focus-visible {
   outline: 2px solid var(--focus-ring) !important;
   outline-offset: 2px;
 }

@@ -8,8 +8,30 @@ import { ChevronDown } from "lucide-react";
 import { motionTokens } from "../lib/motion-tokens";
 import styles from "./dropdown-menu.module.css";
 
-export interface DropdownItem { label: string; onSelect?: () => void; disabled?: boolean; icon?: ReactNode; destructive?: boolean; separatorBefore?: boolean; }
-export interface DropdownMenuProps { label: string; items: DropdownItem[]; icon?: ReactNode; triggerId?: string; iconOnly?: boolean; }
+export interface DropdownItem {
+  id?: string;
+  label: string;
+  onSelect?: () => void;
+  disabled?: boolean;
+  icon?: ReactNode;
+  destructive?: boolean;
+  separatorBefore?: boolean;
+  sectionLabel?: string;
+  trailing?: ReactNode;
+  shortcut?: string;
+  title?: string;
+}
+export interface DropdownMenuProps {
+  label: string;
+  items: DropdownItem[];
+  icon?: ReactNode;
+  triggerId?: string;
+  iconOnly?: boolean;
+  structured?: boolean;
+  accentTriggerIcon?: boolean;
+  align?: "start" | "center" | "end";
+  onOpenChange?: (open: boolean) => void;
+}
 
 type Highlight = { top: number; height: number; danger: boolean; glide: boolean };
 
@@ -40,9 +62,10 @@ function TriggerLabel({ text }: { text: string }) {
   </motion.span>;
 }
 
-export function DropdownMenu({ label, items, icon, triggerId, iconOnly }: DropdownMenuProps) {
+export function DropdownMenu({ label, items, icon, triggerId, iconOnly, structured, accentTriggerIcon, align = "end", onOpenChange }: DropdownMenuProps) {
   const reduced = useReducedMotion();
   const [highlight, setHighlight] = useState<Highlight | null>(null);
+  const [keyboardFocus, setKeyboardFocus] = useState(false);
   const pointer = useRef(false);
   const clearTimer = useRef(0);
   useEffect(() => () => window.clearTimeout(clearTimer.current), []);
@@ -57,14 +80,23 @@ export function DropdownMenu({ label, items, icon, triggerId, iconOnly }: Dropdo
     }
     const next = { top: item.offsetTop, height: item.offsetHeight, danger: item.dataset.tone === "danger" };
     const glide = pointer.current;
+    setKeyboardFocus(!pointer.current);
     setHighlight(current => ({ ...next, glide: glide && current !== null }));
   }
-  return <DropdownPrimitive.Root onOpenChange={open => { if (open) { window.clearTimeout(clearTimer.current); setHighlight(null); } }}>
-    <DropdownPrimitive.Trigger id={triggerId} className={[styles.trigger, iconOnly ? styles.iconTrigger : ""].filter(Boolean).join(" ")} type="button" aria-label={iconOnly ? label : undefined} title={iconOnly ? label : undefined}>{icon && <span className={styles.triggerIcon} aria-hidden="true">{icon}</span>}{!iconOnly && <><TriggerLabel text={label}/><ChevronDown className={styles.chevron} size={15} strokeWidth={1.8} aria-hidden="true"/></>}</DropdownPrimitive.Trigger>
-    <DropdownPrimitive.Portal><DropdownPrimitive.Content className={styles.menu} sideOffset={6} align="end" collisionPadding={12} loop onFocus={onMenuFocus} onPointerMoveCapture={() => { pointer.current = true; }} onKeyDownCapture={() => { pointer.current = false; }}>
+  return <DropdownPrimitive.Root onOpenChange={open => { if (open) { window.clearTimeout(clearTimer.current); setHighlight(null); setKeyboardFocus(false); } onOpenChange?.(open); }}>
+    <DropdownPrimitive.Trigger id={triggerId} className={[styles.trigger, iconOnly ? styles.iconTrigger : "", structured ? styles.structuredTrigger : ""].filter(Boolean).join(" ")} type="button" aria-label={iconOnly ? label : undefined} title={iconOnly ? label : undefined}>{icon && <span className={[styles.triggerIcon, accentTriggerIcon ? styles.triggerIconAccent : ""].filter(Boolean).join(" ")} aria-hidden="true">{icon}</span>}{!iconOnly && <><TriggerLabel text={label}/><ChevronDown className={styles.chevron} size={15} strokeWidth={1.8} aria-hidden="true"/></>}</DropdownPrimitive.Trigger>
+    <DropdownPrimitive.Portal><DropdownPrimitive.Content className={[styles.menu, structured ? styles.structuredMenu : ""].filter(Boolean).join(" ")} data-kbd-focus={keyboardFocus ? "true" : undefined} sideOffset={8} align={align} collisionPadding={12} loop onFocus={onMenuFocus} onPointerMoveCapture={() => { pointer.current = true; setKeyboardFocus(false); }} onKeyDownCapture={() => { pointer.current = false; }}>
       {/* One highlight glides between items for the pointer and jumps instantly for the keyboard. */}
       <motion.span className={styles.highlight} data-tone={highlight?.danger ? "danger" : undefined} aria-hidden="true" initial={false} animate={highlight ? { y: highlight.top, height: highlight.height, opacity: 1 } : { opacity: 0 }} transition={{ default: highlight?.glide && !reduced ? motionTokens.spring.snappy : { duration: 0 }, opacity: { duration: reduced ? 0 : .08 } }}/>
-      {items.map((item, index) => <Fragment key={item.label}>{item.separatorBefore && <DropdownPrimitive.Separator className={styles.separator}/>}<DropdownPrimitive.Item className={[styles.item, item.destructive ? styles.destructive : ""].filter(Boolean).join(" ")} data-tone={item.destructive ? "danger" : undefined} style={{ "--i": index } as CSSProperties} disabled={item.disabled} onSelect={item.onSelect}>{item.icon && <span className={styles.icon} aria-hidden="true">{item.icon}</span>}{item.label}</DropdownPrimitive.Item></Fragment>)}
+      {items.map((item, index) => <Fragment key={item.id || item.label}>
+        {item.separatorBefore && <DropdownPrimitive.Separator className={styles.separator}/>}
+        {item.sectionLabel && <DropdownPrimitive.Label className={styles.sectionLabel} data-part="section">{item.sectionLabel}</DropdownPrimitive.Label>}
+        <DropdownPrimitive.Item className={[styles.item, item.destructive ? styles.destructive : ""].filter(Boolean).join(" ")} data-tone={item.destructive ? "danger" : undefined} style={{ "--i": index } as CSSProperties} disabled={item.disabled} aria-keyshortcuts={item.shortcut} title={item.title} onSelect={item.onSelect}>
+          {item.icon && <span className={styles.icon} data-part="icon" aria-hidden="true">{item.icon}</span>}
+          <span className={styles.itemLabel} data-part="label">{item.label}</span>
+          {item.trailing && <span className={styles.trailing} data-part="trailing" aria-hidden="true">{item.trailing}</span>}
+        </DropdownPrimitive.Item>
+      </Fragment>)}
     </DropdownPrimitive.Content></DropdownPrimitive.Portal>
   </DropdownPrimitive.Root>;
 }

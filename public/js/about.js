@@ -34,18 +34,25 @@ let dati = null;
  * nascosto da `autoHideMenuBar: true` e compare solo premendo Alt: per chi usa
  * l'applicazione, di fatto non esisteva.
  */
-async function initAggiornamentiDesktop() {
-  const btn = $('#btn-updates');
-  if (!btn) return;
-
+async function caricaInfoApp(mobileUpdates) {
   let info;
   try {
     info = await emit('app:info');
   } catch {
     return; // server muto: nessuna voce, nessun errore mostrato
   }
-  if (!info || !info.aggiornamenti) return;
+  if (!info) return;
 
+  const btnAbout = $('#btn-about');
+  if (btnAbout && info.version) {
+    const v = String(info.version).trim();
+    if (v) btnAbout.dataset.meta = v.startsWith('v') ? v : `v${v}`;
+  }
+
+  if (mobileUpdates || !info.aggiornamenti) return;
+  const btn = $('#btn-updates');
+  if (!btn || btn.dataset.updatesWired) return;
+  btn.dataset.updatesWired = '1';
   btn.classList.remove('hidden');
   btn.addEventListener('click', async () => {
     // La chiusura del menu la fa `initSettingsMenu` (main.js) su ogni clic a
@@ -65,7 +72,11 @@ async function initAggiornamentiDesktop() {
 }
 
 export function initAbout() {
-  if (!initMobileUpdates()) initAggiornamentiDesktop();
+  const mobileUpdates = Boolean(initMobileUpdates());
+  caricaInfoApp(mobileUpdates);
+  document.addEventListener('codedb:settings-menu-open', () => {
+    if (!$('#btn-about')?.dataset.meta) caricaInfoApp(mobileUpdates);
+  });
 
   const btn = $('#btn-about');
   if (btn) {

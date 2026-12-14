@@ -73,6 +73,34 @@ function clearActivity() {
   q('#mcp-new-activity').hidden = true; q('#mcp-page-info').textContent = ''; q('.mcp-pager').hidden = true;
 }
 
+function aggiornaBadgeMenuMcp(stato) {
+  const btn = $('#btn-mcp');
+  if (!btn) return;
+  if (stato === 'active') {
+    btn.dataset.badgeTone = 'ok';
+    btn.dataset.badgeText = 'Attivo';
+  } else if (stato === 'draining') {
+    btn.dataset.badgeTone = 'warn';
+    btn.dataset.badgeText = 'In arresto';
+  } else if (stato === 'disabled') {
+    btn.dataset.badgeTone = 'muted';
+    btn.dataset.badgeText = 'Disattivo';
+  } else {
+    delete btn.dataset.badgeTone;
+    delete btn.dataset.badgeText;
+  }
+}
+
+let statoMenuMcpInVolo = null;
+function aggiornaStatoMenuMcp() {
+  if (statoMenuMcpInVolo) return statoMenuMcpInVolo;
+  statoMenuMcpInVolo = emit('mcp:status', {})
+    .then(res => { if (res?.state) aggiornaBadgeMenuMcp(res.state); })
+    .catch(() => {})
+    .finally(() => { statoMenuMcpInVolo = null; });
+  return statoMenuMcpInVolo;
+}
+
 export function initMcpPanel() {
   const area = document.querySelector('.main-area');
   if (!area || panel) return;
@@ -122,6 +150,9 @@ export function initMcpPanel() {
   for (const [event, handler] of [['click', onClick], ['input', onInput], ['change', onChange], ['submit', onSubmit]]) filterContent.addEventListener(event, e => { e.stopPropagation(); handler(e); });
   matchMedia('(max-width: 700px)').addEventListener('change', () => { if (filtersInSheet) closeNavigationSheet(true); filterContent.hidden = true; q('[data-action="toggle-filters"]').setAttribute('aria-expanded', 'false'); });
   $('#btn-mcp')?.addEventListener('click', openMcpPanel);
+  document.addEventListener('codedb:settings-menu-open', aggiornaStatoMenuMcp);
+  socket.on('connect', aggiornaStatoMenuMcp);
+  if (socket.connected) aggiornaStatoMenuMcp();
   panel.addEventListener('click', onClick);
   panel.addEventListener('submit', onSubmit);
   panel.addEventListener('input', onInput);
@@ -195,7 +226,7 @@ async function refreshAll() {
     if ((identity && nextIdentity !== identity) || !res.permissions?.manageSettings) { dirty = false; settings = null; q('#mcp-settings-content').replaceChildren(); }
     identity = nextIdentity;
     const form = q('#mcp-settings-form'); if (form) form.inert = false;
-    status = res; renderOverview();
+    status = res; aggiornaBadgeMenuMcp(res?.state); renderOverview();
     await loadPane(pane);
   } catch (err) { if (token === generation && visible()) { if (!status) emptyState(q('#mcp-overview-content'), { kind: 'error', title: 'Servizio MCP non disponibile', description: err.message, actionLabel: 'Riprova', onAction: refreshAll }); if (pane !== 'overview' || status) paneError(pane, err); } }
   finally { if (token === generation) schedule(); }
@@ -447,7 +478,7 @@ function onSubmit(e) {
     let result;
     try { result = await emit('mcp:settings:update', { values: patch, revision: settings.revision }); }
     finally { form.inert = false; }
-    dirty = false; await loadSettings(); status = await emit('mcp:status', {});
+    dirty = false; await loadSettings(); status = await emit('mcp:status', {}); aggiornaBadgeMenuMcp(status?.state);
     if (result.applied === false) error(result.applyError || 'Impostazioni salvate, ma non applicate completamente al servizio.');
     else toast('Impostazioni MCP salvate e applicate.');
   });
