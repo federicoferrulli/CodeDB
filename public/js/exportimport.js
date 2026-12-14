@@ -1012,14 +1012,20 @@ function renderDbImportState(operation) {
 // Voci di menu contestuale per una collection/tabella, condivise tra la
 // sidebar (dbtree) e i coll-tab.
 export function exportImportMenuItems(db, coll) {
-  const items = isSqlType(state.dbType)
+  const sql = isSqlType(state.dbType);
+  const items = sql
     ? [
-        { icona: 'upload', label: 'Esporta CSV (sicuro per fogli di calcolo)', action: () => exportCollection(db, coll, 'csv') },
+        { icona: 'upload', label: 'Esporta CSV (fogli)', titolo: 'Esporta CSV (sicuro per fogli di calcolo)', action: () => exportCollection(db, coll, 'csv') },
         { icona: 'upload', label: 'Esporta CSV letterale', action: () => exportCollection(db, coll, 'csv', { csvMode: 'letterale' }) },
         { icona: 'upload', label: 'Esporta SQL (INSERT)', action: () => exportCollection(db, coll, 'sql') },
       ]
-    : [{ icona: 'upload', label: 'Esporta EJSON (interoperabilità)', action: () => exportCollection(db, coll, 'json') }];
-  items.unshift({ icona: 'upload', label: isSqlType(state.dbType) ? 'Esporta SQL o CodeDB con opzioni…' : 'Copia su MongoDB o esporta con opzioni…', action: () => exportDatabase(db, coll) });
-  items.push({ icona: 'download', label: `Importa nella ${collWord()}…`, action: () => openImportModal(db, coll) });
+    : [{ icona: 'upload', label: 'Esporta EJSON', titolo: 'Esporta EJSON (interoperabilità)', action: () => exportCollection(db, coll, 'json') }];
+  items.unshift({
+    icona: 'upload',
+    label: sql ? 'Esporta con opzioni…' : 'Esporta o copia…',
+    titolo: sql ? 'Esporta SQL o CodeDB con opzioni…' : 'Copia su MongoDB o esporta con opzioni…',
+    action: () => exportDatabase(db, coll),
+  });
+  items.push({ icona: 'download', label: 'Importa…', titolo: `Importa nella ${collWord()}…`, action: () => openImportModal(db, coll) });
   return items;
 }

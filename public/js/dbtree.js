@@ -368,20 +368,28 @@ export function renderCollectionsList(dbName, container, collections) {
     label.addEventListener('contextmenu', (e) => {
       e.preventDefault();
       e.stopPropagation();
-      showContextMenu(e.clientX, e.clientY, [
-        { icona: 'table-2', label: 'Apri dati', action: () => selectCollection(dbName, coll.name) },
-        ...(splitDisponibile() ? [
-          { icona: 'columns-2', label: 'Affianca in Split-View', action: () => addOrSplitPane(null, 'right', { db: dbName, coll: coll.name, tabId: activeTab()?.id }) },
-          // La prima voce aggiunge qui; la seconda crea un'altra area.
-          { icona: 'square-split-horizontal', label: 'Affianca in una NUOVA area', action: () => addOrSplitPane(null, 'right', { db: dbName, coll: coll.name, tabId: activeTab()?.id }, { nuovaArea: true }) },
+      const parolaColl = collWord();
+      const split = splitDisponibile();
+      const azioniRapide = [
+        { icona: 'table-2', label: 'Dati', titolo: 'Apri dati', action: () => selectCollection(dbName, coll.name) },
+        ...(split ? [
+          { icona: 'columns-2', label: 'Affianca', titolo: 'Affianca in Split-View', action: () => addOrSplitPane(null, 'right', { db: dbName, coll: coll.name, tabId: activeTab()?.id }) },
         ] : []),
-        { icona: 'info', label: `Dettagli ${collWord()}`, action: () => { selectCollection(dbName, coll.name); setView('details'); } },
-        { icona: 'network', label: 'Diagramma UML', action: () => { selectCollection(dbName, coll.name); setView('uml'); } },
+        { icona: 'info', label: 'Dettagli', titolo: `Dettagli ${parolaColl}`, action: () => { selectCollection(dbName, coll.name); setView('details'); } },
+        { icona: 'network', label: 'UML', titolo: 'Diagramma UML', action: () => { selectCollection(dbName, coll.name); setView('uml'); } },
+      ];
+      showContextMenu(e.clientX, e.clientY, [
+        { tipo: 'azioni-rapide', azioni: azioniRapide },
+        '---',
+        ...(split ? [
+          // La card sopra affianca qui; questa voce crea un'altra area.
+          { icona: 'square-split-horizontal', label: 'Affianca in nuova area', titolo: 'Affianca in una nuova area Split-View', action: () => addOrSplitPane(null, 'right', { db: dbName, coll: coll.name, tabId: activeTab()?.id }, { nuovaArea: true }) },
+        ] : []),
+        { icona: 'square-pen', label: 'Rinomina…', titolo: `Rinomina ${parolaColl}…`, action: () => renameColl(dbName, coll.name) },
         '---',
         ...exportImportMenuItems(dbName, coll.name),
         '---',
-        { icona: 'square-pen', label: `Rinomina ${collWord()}…`, action: () => renameColl(dbName, coll.name) },
-        { icona: 'trash-2', label: `Elimina ${collWord()}…`, danger: true, action: () => dropColl(dbName, coll.name) },
+        { icona: 'trash-2', label: `Elimina ${parolaColl}…`, danger: true, action: () => dropColl(dbName, coll.name) },
       ]);
     });
     li.appendChild(label);

@@ -475,6 +475,7 @@ export function showContextMenu(x, y, items) {
       label.className = 'menu-label';
       label.textContent = item.label;
       li.appendChild(label);
+      if (item.titolo) li.title = item.titolo;
       if (item.disabled) li.setAttribute('aria-disabled', 'true');
       if (item.danger) li.classList.add('danger');
       li.addEventListener('click', () => eseguiVoceMenu(item));
